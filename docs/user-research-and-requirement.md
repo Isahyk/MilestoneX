@@ -131,7 +131,7 @@ Story: As a client, I want to define the project and milestones so that both par
     • Project contains 1–10 valid milestones.
     • Total project budget equals the sum of milestone amounts.
     • Client, freelancer and assigned resolver addresses are different.
-    • CAPMAN token address, fee rates, treasury address and provisional resolver assignment are recorded.
+    • CAPMAN token address, fee rates, treasury address, provisional resolver assignment and versioned canonical terms hash are recorded.
     • Platform fee is 2%; resolver fee is 1%.
     • Treasury address, token address and fee rates are immutable after project creation. The resolver is assigned by the contract in rotation at creation and locks when funding succeeds; an authorized administrator may reassign it before funding only. Reassignment returns the project to Created, clears prior acceptance and requires the freelancer to accept again before funding.
       
@@ -151,7 +151,7 @@ Story: As a client, I want to define the project and milestones so that both par
 US-03 — Accept or reject invitation (P0)
 Story: As a freelancer, I want to review the project before accepting the work.
     • Who: The freelancer named in the project.
-    • Success: View the project scope, milestones, budget, platform-assigned resolver and fees, then accept or reject. Acceptance permits the client to fund. Rejection immediately and permanently changes the project and every milestone to Cancelled; it is not a temporary decline, and no escrow transfer occurs.
+    • Success: View the exact project terms, milestones, budget, platform-assigned resolver and fees, then accept or reject. Acceptance supplies the expected current resolver address and stored terms hash; both must match the project before acceptance is recorded and funding becomes available. Rejection immediately and permanently changes the project and every milestone to Cancelled; it is not a temporary decline, and no escrow transfer occurs.
     • Failures: Wrong wallet, project already answered, project cancelled or invalid project state. If the platform reassigns the resolver before funding, the previous acceptance is invalidated and the freelancer must accept the updated assignment again.
     • Authorization: Only the named freelancer can accept or reject.
 US-04 — Fund escrow (P0)
@@ -328,6 +328,8 @@ Security
     • The contract must enforce role permissions and valid state transitions.
     • Privileged resolver-registry and pre-funding reassignment functions must be controlled by a Safe 2-of-3 multisig. The intended operating model is three independent signers, each controlling one key. For MVP1 testnet only, while independent signers are unavailable, one operator may temporarily control three separately stored keys; this is explicitly not independent control and must never be represented as such. Three independent signers are mandatory before any mainnet release.
     • The escrow contract must be non-upgradeable and must not include a proxy, pause function, emergency escrow withdrawal, configured-CAPMAN rescue, arbitrary transfer or dispute-outcome override.
+    • Store a versioned canonical terms hash on-chain for each project; keep the full human-readable agreement off-chain. The freelancer must accept the stored hash and expected current resolver address.
+    • Maintain milestone version counters and reject cancellation acceptance if any covered milestone's state or version differs from the proposal snapshot.
     • No private keys or seed phrases must ever be requested or stored.
     • Contract functions must protect against reentrancy and duplicate settlement.
     • Only the platform-assigned resolver recorded for the funded project may settle disputes. Resolver assignments come from an approved platform registry; clients cannot choose or override them. Each resolver may have no more than 10 funded active projects. Unfunded projects do not consume capacity. Increment the count once on successful funding and decrement it once on the first transition to Completed or Cancelled. Reassignment is permitted only by the platform before funding, must be recorded, and requires renewed freelancer acceptance. The assignment is immutable after funding.
