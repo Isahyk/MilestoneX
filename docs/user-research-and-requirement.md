@@ -1,6 +1,6 @@
 MilestoneX Phase 1: Users, Journeys and Requirements
 MVP1 · Draft 1.2 · 30 December 2026
-Reference: Product Rules Draft 1.1
+Reference: Product Rules Draft 1.2
 1. Overview
 MilestoneX is a milestone-based freelance escrow platform. It allows clients to reserve CAPMAN test tokens in an escrow contract and pay freelancers as agreed milestones are completed.
 MVP1 operates exclusively on Base Sepolia. Its test tokens are not intended to represent real-money value.
@@ -38,7 +38,7 @@ J6 — Get paid	Client approves milestone and payment is executed	Failed transfe
 J7 — Dispute	Participant opens dispute, parties submit evidence and resolver decides	Invalid dispute, missed evidence window or resolver unavailable
 J8 — Cancel	Cancel before funding or propose a mutual split after funding	Proposal rejected, expired, withdrawn or invalidated
 4.2 Client journey
-The client creates the project, commits the funds and authorizes milestone payments.
+The client creates the project using the platform-configured resolver and treasury, commits the funds and authorizes milestone payments.
 flowchart TD
     A[Visit MilestoneX] --> B[Connect wallet]
     B --> C[Switch to Base Sepolia]
@@ -186,7 +186,7 @@ Story: As a client or freelancer, I want to verify payments and project transact
 US-09 — Cancel before funding (P0)
 Story: As a client or freelancer, I want to cancel an unfunded project if we decide not to proceed.
     • Who: Either project participant.
-    • Success: The project becomes permanently Cancelled. No escrow funds are transferred because the project is unfunded.
+    • Success: The project becomes permanently Cancelled. All milestones become Cancelled. No escrow funds are transferred because the project is unfunded. Freelancer rejection also causes this outcome.
     • Failures: Project already funded or already cancelled.
     • Authorization: Either the client or freelancer can cancel independently before funding.
 US-10 — Open dispute (P1)
@@ -301,7 +301,7 @@ No unauthorized or duplicate transition may be allowed.
 6.3 Payment and fee requirements
     • All project payments use the configured CAPMAN token.
     • The platform fee is 2% of the freelancer's gross award.
-    • The resolver fee is 1% of the full disputed milestone amount.
+    • The resolver fee is 1% of the full disputed milestone amount. The resolver is assigned by platform-controlled contract configuration, not selected by the client.
     • The resolver fee is deducted before the disputed amount is allocated.
     • The resolver fee does not apply to ordinary milestone approval or mutual cancellation.
     • Fee rates and recipient addresses are recorded for each project and are immutable after project creation.
@@ -312,7 +312,7 @@ Security
     • The contract must enforce role permissions and valid state transitions.
     • No private keys or seed phrases must ever be requested or stored.
     • Contract functions must protect against reentrancy and duplicate settlement.
-    • Only the configured resolver may settle disputes.
+    • Only the platform-configured resolver recorded for the project may settle disputes. Each resolver may be assigned to at most 10 active projects at a time.
     • Administrative functions must not permit arbitrary escrow withdrawals.
     • Token transfers and balance changes must be validated.
 Reliability
