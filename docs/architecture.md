@@ -33,7 +33,7 @@
 4. **Evidence storage:** Apply access controls to private evidence. Do not put personal or confidential information directly on-chain.
 5. **Smart contracts:** Enforce roles, project and milestone states, funding conditions, resolver eligibility and capacity, fee calculations, and settlement rules.
 6. **External token and RPC services:** Verify the configured CAPMAN address and handle failed, delayed or inconsistent RPC responses safely.
-7. **Administrator authority:** Restrict administrators to resolver-registry management, permitted pre-funding reassignment and treasury configuration for new projects. Admin functions must not withdraw, redirect, pause or override escrow settlement. Enforce role checks on-chain and emit auditable events. Administrator key custody and recovery remain open decisions.
+7. **Administrator authority:** Restrict administrators to resolver-registry management, permitted pre-funding reassignment and treasury configuration for new projects. Admin functions must not withdraw, redirect, pause or override escrow settlement. Enforce role checks on-chain and emit auditable events. Administrator key custody and recovery remain open decisions. Suspending a resolver prevents new assignments only; it does not revoke that resolver's authority over already-funded projects.
 8. **Wallet identity and signed nonces:** Treat a connected wallet address as unverified until the backend validates a domain-bound, expiring, single-use signed nonce. Bind the challenge to the intended domain, wallet address, chain/application context and expiry; consume the nonce atomically after successful verification. A backend session must never substitute for contract-level wallet authorization.
 9. **Event indexing and chain reorganisations:** Treat indexed data as a replayable read model. Process canonical confirmed logs idempotently using a unique key such as chain ID, transaction hash and log index; track block hashes and confirmation status. If a reorganisation removes a processed block, roll back or mark its derived records non-canonical and replay the replacement canonical chain. Never trigger irreversible off-chain actions from unconfirmed logs.
 
@@ -372,7 +372,7 @@ The table lists the MVP1 state-changing entry points, expected event evidence an
 | `rejectCancellation` | Other participant | Active proposal; caller is counterparty | Closes proposal without distributions; project remains active | `CancellationRejected` | Only counterparty succeeds; proposer/unrelated caller fails; proposal closes; no token transfer or milestone changes; new proposal may subsequently be opened |
 | `withdrawCancellation` | Proposal creator | Active proposal; caller is proposer; proposal not accepted or expired | Closes proposal without distributions | `CancellationWithdrawn` | Proposer succeeds; counterparty/unrelated caller fails; inactive/expired proposal fails or is treated as already closed; no token transfer or milestone changes |
 | `addResolver` | Administrator | Valid non-zero address not already approved | Adds resolver to approved registry | `ResolverAdded` | Unauthorized/zero/duplicate address fails; registry state and event match |
-| `suspendResolver` | Administrator | Resolver exists and is currently active | Prevents resolver receiving new assignments | `ResolverSuspended` | Unauthorized/unknown/already suspended resolver fails; no reassignment of funded projects; no escrow movement; event emitted |
+| `suspendResolver` | Administrator | Resolver exists and is currently active | Prevents resolver receiving new assignments; existing funded assignments remain valid | `ResolverSuspended` | Unauthorized/unknown/already suspended resolver fails; existing funded resolver can still resolve an eligible dispute; suspended resolver receives no new assignments; no escrow movement or reassignment; event emitted |
 | `setTreasury` | Administrator | Non-zero address | Sets treasury for projects created subsequently | `TreasuryUpdated` | Unauthorized/zero address fails; existing projects retain recorded treasury; new projects use new treasury; event emitted |
 
 **Fund-moving functions and required atomicity:** `fundProject`, `approveAndPay`, `resolveDispute` and `acceptCancellation` move CAPMAN. Their tests must assert both token balances and contract state before and after success and failure. A failure in any token transfer must revert the entire operation, including every earlier transfer, milestone/project state change and resolver-capacity update. Assert emitted event values against actual transfer amounts.
@@ -407,7 +407,7 @@ The table lists the MVP1 state-changing entry points, expected event evidence an
 | Backend/database compromise | Least privilege; no financial authority off-chain | Tamper with read model and verify chain remains authoritative | R-007, R-014 |
 | Leaked secrets | Environment variables, secret scanning and restricted access | CI secret scan | R-012 |
 
-**Known resolver limitation:** an unavailable or compromised resolver key can leave disputed funds locked. Current product rules imply suspension prevents new assignments but does not silently change existing funded assignments. Confirm whether a suspended resolver may still resolve existing disputes; if not, define a safe recovery process before implementation.
+**Resolver-key recovery limitation:** suspension alone does not recover a compromised resolver key. A separate emergency recovery policy for a confirmed compromised key remains a security and governance consideration; it must not silently redirect funds or change existing assignments. Do not implement an emergency reassignment mechanism without an explicit, reviewed decision and safeguards.
 
 ## 13. Pending Architecture Decisions
 
@@ -421,7 +421,6 @@ Section 6 is the single source of truth for technology-choice status. The follow
 6. Frontend/API hosting, database hosting, secrets management, monitoring and deployment workflow.
 7. Contract-to-frontend ABI and generated-type workflow.
 8. Final approval of a single escrow contract, terms hash format, expected-resolver acceptance check and per-milestone cancellation version counters.
-9. Whether a suspended resolver may resolve disputes on already-funded projects. Product Rules currently state that suspension prevents new assignments and does not silently replace an existing funded resolver; if suspension blocks resolution, a safe recovery process is required.
 10. Whether milestone submissions remain allowed after their deadline until a dispute is opened.
 11. Whether milestone deadlines must be on or before the project deadline.
 12. Administrator/deployer key custody, operational separation, access recovery and whether a multisignature arrangement is appropriate.
