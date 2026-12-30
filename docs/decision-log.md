@@ -163,7 +163,9 @@ This document records approved product and technical decisions for MilestoneX. D
 
 ### DEC-026: Administrator Key Custody
 - **Decision:** Use a Safe 2-of-3 multisignature wallet on Base Sepolia for all privileged contract administration, including resolver approval, suspension and pre-funding reassignment.
-- **Custody requirements:** Three independent signers must control separate keys; no person may control two signer keys. Hardware wallets are preferred. Recovery backups must be stored separately and securely. The deployer EOA must not retain any privileged role after deployment, and the backend must never hold signer keys or submit privileged transactions autonomously.
+- **Intended custody:** Three independent signers must control separate keys; no person may control two signer keys. Hardware wallets are preferred. Recovery backups must be stored separately and securely.
+- **Temporary testnet exception:** Until two additional trusted independent signers are available, one operator may control all three separately generated and separately stored keys. This is only a testnet operating convenience and provides no independent control: one person can satisfy the 2-of-3 threshold. It must not be described as a secure independent multisig or used with real-value funds. Three independent signers, with no person controlling two keys, are mandatory before any mainnet release.
+- **Other custody requirements:** The deployer EOA must not retain any privileged role after deployment, and the backend must never hold signer keys or submit privileged transactions autonomously.
 - **Recovery boundary:** Signer replacement or threshold changes must be approved through the Safe's existing threshold. There is no single-key recovery bypass or administrator override.
 - **Reason:** Prevent one compromised or unavailable administrator key from independently changing privileged configuration while keeping MVP1 operations manageable.
 - **Status:** Approved for MVP1 testnet.
@@ -175,6 +177,29 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Reason:** Keep escrow funds outside unilateral administrator control and reduce common smart-contract failure modes without introducing upgrade or emergency powers that could undermine user trust.
 - **Status:** Approved for MVP1 testnet; implementation and verification remain required before deployment.
 
+### DEC-028: Single Escrow Contract for MVP1
+- **Decision:** Deploy one non-upgradeable MilestoneX escrow contract instance on Base Sepolia. The instance manages all MVP1 projects and their milestones through project IDs and internal accounting; do not deploy a separate escrow contract per project or introduce a factory.
+- **Reason:** A single audited code path and shared resolver registry simplify deployment, testing, indexing and administration for the MVP1 scope.
+- **Security boundary:** Every project must maintain isolated accounting and state. A project's settlement must never use another project's escrow balance.
+- **Status:** Approved for MVP1 testnet.
+
+### DEC-029: Versioned Project Terms Hash
+- **Decision:** Store a bytes32 terms hash and a terms-schema version for every project. The full human-readable agreement remains off-chain; the hash commits to the exact terms presented to the parties.
+- **Canonical format:** Use a documented, versioned Solidity abi.encode schema and keccak256. Hash the project scope text fields and the ordered milestone terms. Each milestone commitment includes its stable index, amount, deadline, deliverables and acceptance-criteria content hashes. The project commitment includes the schema version, client and freelancer addresses, project deadline, project-scope content hash, ordered milestone commitments, total budget, CAPMAN token address, treasury address and both fee rates. Use UTF-8 bytes for text before hashing. Do not use ambiguous string concatenation or JSON serialization as the on-chain canonical encoding.
+- **Acceptance:** acceptProject must require the freelancer to supply the expected stored terms hash and current expected resolver address; both must match the project values. Resolver reassignment before funding must clear acceptance and require the freelancer to accept the current resolver again. The terms hash and schema version are immutable after creation.
+- **Reason:** Give both parties a stable commitment to the terms they reviewed without putting private or lengthy agreement text on-chain.
+- **Status:** Approved for MVP1 testnet; canonical schema must be implemented and tested exactly as documented.
+
+### DEC-030: Expected Resolver Check on Acceptance
+- **Decision:** acceptProject must include an expectedResolver argument and revert unless it equals the project's current provisional resolver. It must also verify the expected terms hash under DEC-029.
+- **Reason:** Prevent a wallet confirmation from silently accepting a project after its provisional resolver has changed.
+- **Status:** Approved for MVP1 testnet.
+
+### DEC-031: Milestone Version Counters for Cancellation Proposals
+- **Decision:** Maintain a monotonically increasing version counter for each milestone. Increment it whenever a milestone transition or update can affect whether a funded cancellation proposal remains valid. A cancellation proposal snapshots the version and state of every unsettled milestone it covers. acceptCancellation must verify that every covered milestone still has the recorded version and state; otherwise, the proposal is stale and must revert.
+- **Reason:** Prevent a cancellation proposal from settling against milestone state that changed after the proposal was created, while avoiding invalidation from unrelated milestones.
+- **Status:** Approved for MVP1 testnet.
+
 ## Future Decisions
 
 The following areas have not yet been finalised and must be documented when decisions are made:
@@ -183,6 +208,7 @@ The following areas have not yet been finalised and must be documented when deci
 - Indexer confirmation threshold.
 - Deployment and hosting infrastructure.
 - Final CAPMAN, treasury and resolver configuration values.
-- Safe signer identities and deployment-time role assignment.
+- Safe signer identities and deployment-time role assignment; independent signers are required before mainnet.
+- CAPMAN Base Sepolia address, decimals, transfer behaviour and privileged token controls.
 
 Do not treat an item in this future-decision list as approved until it has been explicitly decided and recorded.
