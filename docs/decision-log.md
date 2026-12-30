@@ -100,6 +100,12 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Reason:** Provides a single TypeScript-based application foundation for the user interface and future application services.
 - **Status:** Approved.
 
+### DEC-018: Suspended Resolver Authority on Funded Projects
+- **Decision:** Suspending a resolver prevents the resolver from receiving new project assignments only. The resolver remains authorized to resolve eligible disputes on projects already funded and assigned to that resolver.
+- **Reason:** Avoid silently changing an agreed resolver assignment or locking disputed funds solely because the resolver was suspended from new assignments.
+- **Security qualification:** Suspension is not a compromised-key recovery mechanism. Any emergency process for a confirmed compromised resolver key requires a separate explicit decision and safeguards; it must not silently redirect escrow funds.
+- **Status:** Approved.
+
 ### DEC-016: Settlement Transfers and Failure Handling
 - **Decision:** Settlement uses direct token transfers to the appropriate recipients; there is no separate withdrawal or claim function.
 - **Decision:** A settlement that includes multiple transfers must be atomic. If any transfer fails, the entire transaction reverts and no related milestone or project state changes.
