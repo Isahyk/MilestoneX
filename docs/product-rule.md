@@ -50,7 +50,7 @@ No administrator may arbitrarily withdraw or move escrow funds. MVP1 has no paus
 9. The freelancer must accept or reject the project on-chain.
 10. The client cannot fund the project until the freelancer accepts.
 
-The assigned resolver and applicable fees must be visible to both parties before the freelancer accepts. The resolver must be different from the client and freelancer. A resolver may be assigned to no more than 10 projects at a time; project creation must fail if the configured resolver has reached this capacity.
+The assigned resolver and applicable fees must be visible to both parties before the freelancer accepts. The resolver must be different from the client and freelancer. A resolver may be assigned to a maximum of 10 projects. The exact capacity-counting rule (active assignments versus lifetime assignments) must be confirmed before contract implementation.
 
 Project terms, fee rates, token address and fee recipient addresses are immutable after creation.
 
@@ -121,7 +121,7 @@ A missed deadline does not automatically change a milestone's state.
 
 1. A dispute applies to one milestone only.
 2. Other eligible milestones continue normally.
-3. The client may dispute a Submitted or Revision Requested milestone when they believe the agreed requirements have not been met.\n4. The freelancer may dispute a Submitted milestone that remains unreviewed only after 10 days have passed since submission. The freelancer cannot open this inactivity-based dispute earlier.\n5. Either party may dispute a Revision Requested milestone.
+3. The client may dispute a Submitted milestone when they believe the agreed requirements have not been met.\n4. A freelancer disputing a Submitted milestone because it remains unreviewed must wait until 10 days have passed since submission. The freelancer cannot open this inactivity-based dispute earlier.\n5. Either party may dispute a Revision Requested milestone.
 6. A Pending milestone may be disputed by the client only after the eligibility period in Section 7.
 7. Both parties have three days from dispute opening to submit evidence.
 8. Evidence may include deliverables, revision history, communication records and proof of missed deadlines.
