@@ -6,7 +6,14 @@ This checklist must be reviewed before every MVP1 release.
 - [ ] Contracts compile successfully.
 - [ ] All unit and integration tests pass.
 - [ ] Access control is verified.
-- [ ] Reentrancy protection is implemented where required.
+- [ ] Resolver registry and privileged resolver-management permissions are verified.
+- [ ] Resolver assignment and pre-funding reassignment are platform-only, recorded on-chain and require renewed freelancer acceptance.
+- [ ] Resolver assignment cannot be changed after funding.
+- [ ] Client, freelancer and resolver addresses are distinct.
+- [ ] Each resolver is limited to 10 funded active projects; unfunded projects do not consume capacity.
+- [ ] Resolver capacity increments once on successful funding and decrements once on first Completed or Cancelled transition.
+- [ ] Funding is blocked for inactive, conflicted or full-capacity resolvers.
+- [ ] Freelancer rejection permanently cancels the unfunded project and all its milestones.
 - [ ] Fee calculations are tested.
 - [ ] No double payments or unauthorised withdrawals are possible.
 - [ ] Dispute and cancellation workflows are tested.
@@ -35,6 +42,7 @@ This checklist must be reviewed before every MVP1 release.
 - [ ] Contract permissions are verified.
 - [ ] No private keys or secrets are exposed.
 - [ ] Deployment addresses and configurations are checked.
+- [ ] Initial resolver pool is populated with at least three approved resolvers, or the launch decision is explicitly revised.
 
 ## 6. Deployment
 - [ ] Correct network selected.
