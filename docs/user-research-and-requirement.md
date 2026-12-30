@@ -1,6 +1,6 @@
 MilestoneX Phase 1: Users, Journeys and Requirements
-MVP1 · Draft 1.3 · 30 December 2026
-Reference: Product Rules Draft 1.3
+MVP1 · Draft 1.4 · 30 December 2026
+Reference: Product Rules Draft 1.4
 1. Overview
 MilestoneX is a milestone-based freelance escrow platform. It allows clients to reserve CAPMAN test tokens in an escrow contract and pay freelancers as agreed milestones are completed.
 MVP1 operates exclusively on Base Sepolia. Its test tokens are not intended to represent real-money value.
@@ -138,7 +138,8 @@ Story: As a client, I want to define the project and milestones so that both par
     • Validation:
         ◦ Every milestone amount must be greater than zero.
         ◦ The project budget must equal the sum of all milestone amounts.
-        ◦ Deadlines must be valid future timestamps.
+        ◦ The project deadline and every milestone deadline must be future timestamps at creation.
+        ◦ Every milestone deadline must be on or before the project deadline.
         ◦ Client, freelancer and resolver addresses must be different.
         ◦ The configured CAPMAN token, treasury and fee rates must be recorded for the project.
         ◦ The contract assigns an eligible resolver from the approved platform registry in rotation at project creation; the client cannot choose or override the assignment.
@@ -168,7 +169,7 @@ US-05 — Submit milestone work (P0)
 Story: As a freelancer, I want to submit my work and evidence so that the client can review it.
     • Who: The project freelancer, on a Pending or Revision Requested milestone.
     • Success: Submit a work description and evidence reference. The milestone becomes Submitted.
-    • Validation: The submission must reference the correct project and milestone.
+    • Validation: The submission must reference the correct project and milestone. A freelancer may submit after the milestone deadline while the funded milestone remains Pending and no dispute has been opened. The on-chain submission timestamp is authoritative, and the interface must visibly mark an initial submission as late when it occurs after the milestone deadline. If an eligible client dispute is confirmed first, submission is blocked; if submission is confirmed first, the milestone becomes Submitted and the client may review or dispute it under the normal rules. Transaction order on-chain decides this race.
     • Failures: Project not funded, empty description, invalid evidence reference, wrong milestone state or failed submission.
     • Authorization: Only the freelancer can submit.
 MVP1 note: Manual evidence references are sufficient for P0. A dedicated evidence-upload feature can be delivered in P1.
@@ -325,6 +326,8 @@ No unauthorized or duplicate transition may be allowed.
 7. Non-Functional Requirements
 Security
     • The contract must enforce role permissions and valid state transitions.
+    • Privileged resolver-registry and pre-funding reassignment functions must be controlled by a Safe 2-of-3 multisig. The intended operating model is three independent signers, each controlling one key. For MVP1 testnet only, while independent signers are unavailable, one operator may temporarily control three separately stored keys; this is explicitly not independent control and must never be represented as such. Three independent signers are mandatory before any mainnet release.
+    • The escrow contract must be non-upgradeable and must not include a proxy, pause function, emergency escrow withdrawal, configured-CAPMAN rescue, arbitrary transfer or dispute-outcome override.
     • No private keys or seed phrases must ever be requested or stored.
     • Contract functions must protect against reentrancy and duplicate settlement.
     • Only the platform-assigned resolver recorded for the funded project may settle disputes. Resolver assignments come from an approved platform registry; clients cannot choose or override them. Each resolver may have no more than 10 funded active projects. Unfunded projects do not consume capacity. Increment the count once on successful funding and decrement it once on the first transition to Completed or Cancelled. Reassignment is permitted only by the platform before funding, must be recorded, and requires renewed freelancer acceptance. The assignment is immutable after funding.
@@ -373,11 +376,11 @@ Phase 1 is complete only when the following conditions are satisfied:
     • ☑ Features prioritized into P0, P1 and P2.
     • ☑ Main success and failure paths documented.
     • ☐ Journey diagrams reviewed and approved.
-    • ☑ Payment, fee, resolver, rejection and cancellation requirements reconciled with Product Rules Draft 1.3.
+    • ☑ Payment, fee, resolver, rejection and cancellation requirements reconciled with Product Rules Draft 1.4.
     • ☐ At least two or three potential users interviewed and research findings updated.
     • ☑ Every P0 workflow has a defined success path, failure path and authorization rule.
     • ☑ No unresolved contradictions remain between this document and Product Rules Draft 1.3.
 Phase 1 completion decision: Pending user interviews and journey-diagram review. Reconciliation, contradiction review and P0 workflow definition are complete.
 
 Document owner: MilestoneX Project
-Status: Draft 1.3 — Under review
+Status: Draft 1.4 — Under review
