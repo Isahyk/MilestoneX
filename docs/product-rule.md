@@ -264,7 +264,7 @@ Evidence uploads and off-chain messages do not require an on-chain transaction.
 1. Evidence files and communications remain off-chain.
 2. The contract stores only the necessary evidence reference or content hash.
 3. Personal or confidential information must never be stored directly on-chain.
-4. Anyone with access to a public IPFS identifier may be able to read the associated file.
+4. Evidence is kept in a private R2 bucket and accessed through short-lived authorised URLs. Anyone holding a valid URL can use it until it expires.
 5. The backend verifies wallet ownership using a signed, single-use message.
 6. The backend validates all off-chain input.
 7. The contract independently enforces roles, permissions and state transitions.
