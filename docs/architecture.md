@@ -19,7 +19,7 @@
 | Wallet | Holds user keys, connects to the app and signs transactions | User-controlled transaction approval |
 | Smart contracts | Project lifecycle, milestone states, escrow accounting, fees, resolver registry and settlement | Authoritative for on-chain rules and funds |
 | CAPMAN ERC-20 | Payment token used by the escrow contract | Token contract controls token transfer behaviour |
-| Backend services | Wallet-signature authentication, off-chain application operations and notification delivery | Must not override confirmed contract state |
+| Backend services (Next.js Route Handlers) | Wallet-signature authentication, off-chain application operations and notification delivery | Must not override confirmed contract state |
 | Database | User profiles, application records, notification state and indexed references | Read model; not authoritative for funds |
 | Evidence storage | Stores off-chain evidence files and controls access | Off-chain content source; contract stores only required references or hashes |
 | Blockchain event indexer | Reads contract events and builds searchable project and transaction history | Derived data; must be replayable from chain events |
@@ -88,7 +88,7 @@ The database and indexer may make this information easier to search and display,
 | Blockchain network | Base Sepolia | Approved |
 | Payment token | Existing CAPMAN ERC-20 test token | Approved; deployment details require verification |
 | Wallet integration library | wagmi + viem | Approved |
-| Backend implementation | To be decided | Pending |
+| Backend implementation | Next.js Route Handlers (API routes) | Approved for MVP1 |
 | Database | PostgreSQL proposed | Pending |
 | Evidence storage | Private object storage proposed | Pending |
 | Event indexing | Dedicated indexer or backend event worker to be decided | Pending |
@@ -121,7 +121,7 @@ flowchart LR
     R[Resolver] --> WEB
     A[Administrator] --> WEB
     WEB <--> W[Wallet]
-    WEB <--> API[MilestoneX API]
+    WEB <--> API[Next.js Route Handlers]
     W -->|signed transactions| RPC[Base Sepolia RPC]
     WEB -->|read contract state| RPC
     API --> DB[(PostgreSQL)]
@@ -141,7 +141,7 @@ flowchart TB
         WALLET[Browser wallet]
     end
     subgraph Application services
-        API[Backend API]
+        API[Next.js Route Handlers]
         IDX[Event indexer]
         DB[(PostgreSQL)]
         STORE[(Private evidence storage)]
@@ -413,7 +413,7 @@ The table lists the MVP1 state-changing entry points, expected event evidence an
 
 Section 6 is the single source of truth for technology-choice status. The following implementation decisions remain open and must be resolved before the relevant implementation work begins:
 
-1. Backend responsibilities, signed-nonce challenge format, session lifetime and authentication design.
+1. Signed-nonce challenge format, session lifetime and authentication design. The Next.js Route Handlers implementation is approved; authentication details remain open.
 2. Database schema and ownership of off-chain records.
 3. Evidence storage provider, access model, upload limits and retention.
 4. Event indexing architecture, confirmation depth, idempotency strategy and reorganisation recovery.
