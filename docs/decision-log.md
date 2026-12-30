@@ -27,13 +27,15 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Constraint:** The client, freelancer and resolver must be three different addresses.
 
 ### DEC-005: Dispute Resolution and Resolver Assignment
-- **Decision:** One authorised resolver is assigned to each project by platform-controlled contract configuration. The client cannot choose or override the resolver.
-- **Decision:** The resolver address is copied into each project at creation and remains immutable for that project.
-- **Capacity:** A resolver may have no more than 10 active projects assigned at a time. A project is active from creation until it first reaches Completed or Cancelled, including while awaiting freelancer acceptance or funding.
-- **Accounting:** Increase the resolver's active-project count once at project creation; decrease it once on the first transition to Completed or Cancelled. Prevent duplicate decrements. Project creation must revert when the resolver already has 10 active projects.
-- **Reason:** Prevent client-controlled resolver selection and limit resolver workload.
+- **Decision:** The platform maintains an approved resolver registry and assigns one resolver to each project. The client cannot select, replace or override the resolver.
+- **Initial operating target:** Begin MVP1 operations with three approved resolvers. This is a launch target, not a hard-coded global maximum; the platform may approve additional resolvers as demand grows.
+- **Capacity:** Each resolver may have no more than 10 funded active projects. Unfunded projects do not consume capacity.
+- **Assignment:** The resolver assigned at project creation is provisional until funding. Only the platform may reassign it before funding. Reassignment must be recorded on-chain and requires the freelancer to accept the updated assignment again. The assignment becomes immutable when funding succeeds.
+- **Accounting:** Increase the resolver's funded-active count exactly once on successful funding; decrease it exactly once when the funded project first reaches Completed or Cancelled. Rejected or cancelled unfunded projects do not affect the count. Prevent duplicate decrements.
+- **Funding guard:** Funding must revert if the assigned resolver is inactive, conflicts with the client or freelancer, or already has 10 funded active projects.
+- **Reason:** Avoid a single-resolver bottleneck, prevent client-controlled selection and limit individual resolver workload.
 - **Status:** Approved.
-- **Constraint:** Only the resolver address recorded for that project may resolve its disputes. The resolver cannot withdraw funds independently or resolve unrelated milestones.
+- **Constraint:** Only the resolver address recorded for that funded project may resolve its disputes. A resolver cannot withdraw funds independently or resolve unrelated milestones.
 
 ### DEC-006: Platform Fee
 - **Decision:** 2% of the freelancer's gross milestone award.
@@ -81,7 +83,7 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Status:** Approved.
 
 ### DEC-014: Cancellation
-- **Decision:** Either participant may independently cancel an unfunded project. Freelancer rejection of an invitation permanently cancels the project and all its milestones; no escrow funds are transferred.
+- **Decision:** Either participant may independently cancel an unfunded project. Freelancer rejection of an invitation permanently cancels the project and all its milestones; no escrow funds are transferred. Rejection is a terminal cancellation, not merely a declined invitation.
 - **Decision:** After funding, cancellation requires a proposal from one participant and on-chain acceptance by the other within 7 days.
 - **Decision:** The proposal specifies the freelancer's gross award for every unsettled milestone. The 2% platform fee applies; no resolver fee applies.
 - **Decision:** A rejected proposal closes without distributing funds; the project remains active.
