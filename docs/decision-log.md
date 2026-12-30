@@ -106,6 +106,11 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Security qualification:** Suspension is not a compromised-key recovery mechanism. Any emergency process for a confirmed compromised resolver key requires a separate explicit decision and safeguards; it must not silently redirect escrow funds.
 - **Status:** Approved.
 
+### DEC-019: Wallet Connection and Transaction Libraries
+- **Decision:** Use wagmi and viem for wallet connection, account and network state, contract reads and transaction interactions in the Next.js + TypeScript frontend.
+- **Reason:** Provides a TypeScript-friendly wallet and Ethereum interaction stack that integrates with the approved frontend architecture.
+- **Status:** Approved.
+
 ### DEC-016: Settlement Transfers and Failure Handling
 - **Decision:** Settlement uses direct token transfers to the appropriate recipients; there is no separate withdrawal or claim function.
 - **Decision:** A settlement that includes multiple transfers must be atomic. If any transfer fails, the entire transaction reverts and no related milestone or project state changes.
