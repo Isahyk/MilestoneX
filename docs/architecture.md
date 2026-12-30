@@ -48,7 +48,7 @@ The deployed contracts on Base Sepolia are authoritative for:
 - Resolver assignment and funded-active capacity accounting.
 - Dispute outcomes and cancellation settlement.
 
-The database and indexer may make this information easier to search and display, but must not be used to invent or override financial status. The interface must distinguish pending transactions from confirmed transactions.
+PostgreSQL stores application profiles, off-chain records and the indexer's searchable read model. The database and indexer may make on-chain information easier to search and display, but must not be used to invent or override financial status. The interface must distinguish pending transactions from confirmed transactions.
 
 ## 5. Main Data Flows
 
@@ -89,7 +89,7 @@ The database and indexer may make this information easier to search and display,
 | Payment token | Existing CAPMAN ERC-20 test token | Approved; deployment details require verification |
 | Wallet integration library | wagmi + viem | Approved |
 | Backend implementation | Next.js Route Handlers (API routes) | Approved for MVP1 |
-| Database | PostgreSQL proposed | Pending |
+| Database | PostgreSQL | Approved for MVP1; schema and hosting pending |
 | Evidence storage | Private object storage proposed | Pending |
 | Event indexing | Dedicated indexer or backend event worker to be decided | Pending |
 | Hosting and deployment | To be decided | Pending |
@@ -414,7 +414,7 @@ The table lists the MVP1 state-changing entry points, expected event evidence an
 Section 6 is the single source of truth for technology-choice status. The following implementation decisions remain open and must be resolved before the relevant implementation work begins:
 
 1. Signed-nonce challenge format, session lifetime and authentication design. The Next.js Route Handlers implementation is approved; authentication details remain open.
-2. Database schema and ownership of off-chain records.
+2. PostgreSQL schema and ownership of off-chain records.
 3. Evidence storage provider, access model, upload limits and retention.
 4. Event indexing architecture, confirmation depth, idempotency strategy and reorganisation recovery.
 5. Frontend/API hosting, database hosting, secrets management, monitoring and deployment workflow.
