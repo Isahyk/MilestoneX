@@ -312,7 +312,7 @@ Security
     • The contract must enforce role permissions and valid state transitions.
     • No private keys or seed phrases must ever be requested or stored.
     • Contract functions must protect against reentrancy and duplicate settlement.
-    • Only the platform-configured resolver recorded for the project may settle disputes. Each resolver may be assigned to at most 10 active projects at a time.
+    • Only the platform-configured resolver recorded for the project may settle disputes. A resolver may be assigned to a maximum of 10 projects; whether this counts active assignments or lifetime assignments remains to be confirmed before contract implementation.
     • Administrative functions must not permit arbitrary escrow withdrawals.
     • Token transfers and balance changes must be validated.
 Reliability
