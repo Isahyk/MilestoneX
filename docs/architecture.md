@@ -21,7 +21,7 @@
 | CAPMAN ERC-20 | Payment token used by the escrow contract | Token contract controls token transfer behaviour |
 | Backend services (Next.js Route Handlers) | Wallet-signature authentication, off-chain application operations and notification delivery | Must not override confirmed contract state |
 | Database | User profiles, application records, notification state and indexed references | Read model; not authoritative for funds |
-| Evidence storage | Stores off-chain evidence files and controls access | Off-chain content source; contract stores only required references or hashes |
+| Evidence storage (Cloudflare R2) | Stores off-chain evidence files in a private bucket; access is issued through short-lived authorised upload/download URLs | Off-chain content source; contract stores only required references or hashes |
 | Blockchain event indexer | Reads contract events and builds searchable project and transaction history | Derived data; must be replayable from chain events |
 | Base Sepolia RPC | Reads blockchain data and submits signed transactions | Blockchain access layer, not an independent source of truth |
 
@@ -73,11 +73,11 @@ PostgreSQL stores application profiles, off-chain records and the indexer's sear
 
 ### 5.3 Evidence and off-chain records
 
-1. An authenticated participant uploads evidence to the selected storage service.
-2. The backend checks access rights and validates file metadata and limits.
-3. The storage service returns a reference.
+1. An authenticated participant requests an upload URL from a Next.js Route Handler. The handler verifies project access and issues a short-lived, object-specific upload URL for the private Cloudflare R2 bucket.
+2. The backend checks access rights and enforces file size, allowed content types and safe object-key rules before authorising upload.
+3. The upload completes directly to R2; the backend records the opaque object key and metadata in PostgreSQL.
 4. The relevant reference or content hash is linked to the on-chain project or dispute where required.
-5. Private evidence access is restricted to authorised participants and the assigned resolver.
+5. The bucket must remain private. Downloads require a fresh, short-lived URL issued only after checking that the requester is a project participant or the assigned resolver. Never expose R2 credentials or permanent public object URLs in the browser.
 
 ## 6. Initial Technology Decisions
 
@@ -90,7 +90,7 @@ PostgreSQL stores application profiles, off-chain records and the indexer's sear
 | Wallet integration library | wagmi + viem | Approved |
 | Backend implementation | Next.js Route Handlers (API routes) | Approved for MVP1 |
 | Database | PostgreSQL | Approved for MVP1; schema and hosting pending |
-| Evidence storage | Private object storage proposed | Pending |
+| Evidence storage | Cloudflare R2 Standard with a private bucket | Approved for MVP1; account setup and access implementation pending |
 | Event indexing | Dedicated indexer or backend event worker to be decided | Pending |
 | Hosting and deployment | To be decided | Pending |
 
@@ -125,7 +125,7 @@ flowchart LR
     W -->|signed transactions| RPC[Base Sepolia RPC]
     WEB -->|read contract state| RPC
     API --> DB[(PostgreSQL)]
-    API --> STORE[(Private evidence storage)]
+    API -->|authorised short-lived URLs| STORE[(Private Cloudflare R2 bucket)]
     IDX[Event indexer] -->|reads confirmed logs| RPC
     IDX --> DB
     RPC <--> CH[MilestoneX contracts]
@@ -144,7 +144,7 @@ flowchart TB
         API[Next.js Route Handlers]
         IDX[Event indexer]
         DB[(PostgreSQL)]
-        STORE[(Private evidence storage)]
+        STORE[(Private Cloudflare R2 bucket)]
     end
     subgraph Base Sepolia
         ESC[Milestone escrow contract]
@@ -344,7 +344,7 @@ This is a logical deployment view, not a final vendor or hosting selection. Fron
 | Amounts, deadlines and revision count | Smart contract | Database/indexer | Use token smallest units and Unix timestamps |
 | Submission, dispute and cancellation timestamps | Smart contract | Database/indexer | Used for time-window eligibility |
 | Project title, description, deliverables and acceptance criteria | Pending decision | Database proposed | A `termsHash` may be stored on-chain; requires explicit Product Rules and Requirements approval |
-| Evidence files | Private object storage proposed | Storage metadata | Store only necessary reference/hash on-chain |
+| Evidence files | Private Cloudflare R2 bucket | PostgreSQL object key and metadata | Authorise each upload/download; store only necessary reference/hash on-chain |
 | Profiles, skills, email and notification settings | Database | None | Never store on-chain |
 | Sessions and authentication nonces | Backend/database | None | Expiring, single-use and signature-verified |
 
@@ -415,7 +415,7 @@ Section 6 is the single source of truth for technology-choice status. The follow
 
 1. Signed-nonce challenge format, session lifetime and authentication design. The Next.js Route Handlers implementation is approved; authentication details remain open.
 2. PostgreSQL schema and ownership of off-chain records.
-3. Evidence storage provider, access model, upload limits and retention.
+3. R2 account setup, upload/download authorisation implementation, upload limits and retention policy.
 4. Event indexing architecture, confirmation depth, idempotency strategy and reorganisation recovery.
 5. Frontend/API hosting, database hosting, secrets management, monitoring and deployment workflow.
 6. Contract-to-frontend ABI and generated-type workflow.
