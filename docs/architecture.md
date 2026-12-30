@@ -172,8 +172,8 @@ graph TD
     A[Project created] --> B[Created]
     B -->|Freelancer accepts| C[Accepted]
     C -->|Resolver reassigned before funding| B
-    B -->|Client cancels or freelancer rejects| D[Cancelled]
-    C -->|Client cancels| D
+    B -->|Either party cancels or freelancer rejects| D[Cancelled]
+    C -->|Either party cancels| D
     C -->|Client funds project| E[Funded]
     E -->|All milestones reach a final state| F[Completed]
 ```
