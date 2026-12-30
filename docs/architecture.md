@@ -168,14 +168,14 @@ flowchart TB
 ### 9.3 Project lifecycle
 
 ```mermaid
-flowchart TD
-    START([Project created]) --> CREATED[Created]
-    CREATED -->|Freelancer accepts| ACCEPTED[Accepted]
-    ACCEPTED -->|Resolver reassigned before funding| CREATED
-    CREATED -->|Client cancels or freelancer rejects| CANCELLED[Cancelled]
-    ACCEPTED -->|Client cancels| CANCELLED
-    ACCEPTED -->|Client funds project| FUNDED[Funded]
-    FUNDED -->|All milestones reach a final state| COMPLETED[Completed]
+graph TD
+    A[Project created] --> B[Created]
+    B -->|Freelancer accepts| C[Accepted]
+    C -->|Resolver reassigned before funding| B
+    B -->|Client cancels or freelancer rejects| D[Cancelled]
+    C -->|Client cancels| D
+    C -->|Client funds project| E[Funded]
+    E -->|All milestones reach a final state| F[Completed]
 ```
 
 A dispute applies to an individual milestone; there is no separate project-level Disputed state. A funded project reaches Completed when all milestones are Paid, Resolved or Cancelled.
