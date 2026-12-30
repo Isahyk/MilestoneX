@@ -120,15 +120,17 @@ flowchart LR
     F[Freelancer] --> WEB
     R[Resolver] --> WEB
     A[Administrator] --> WEB
-    WEB <--> W[Wallet]
-    WEB <--> API[Next.js Route Handlers]
+    WEB -->|connect and request signatures| W[Wallet]
+    W -->|signed transaction response| WEB
+    WEB -->|HTTPS requests| API[Next.js Route Handlers]
     W -->|signed transactions| RPC[Base Sepolia RPC]
     WEB -->|read contract state| RPC
     API --> DB[(PostgreSQL)]
     API -->|authorised short-lived URLs| STORE[(Private Cloudflare R2 bucket)]
     IDX[Event indexer] -->|reads confirmed logs| RPC
     IDX --> DB
-    RPC <--> CH[MilestoneX contracts]
+    RPC -->|read and submit transactions| CH[MilestoneX contracts]
+    CH -->|receipts and events| RPC
     CH <--> TKN[CAPMAN ERC-20]
 ```
 
@@ -150,7 +152,8 @@ flowchart TB
         ESC[Milestone escrow contract]
         TOKEN[CAPMAN ERC-20]
     end
-    WEB <--> WALLET
+    WEB -->|connect and request signatures| WALLET
+    WALLET -->|signed transaction response| WEB
     WEB -->|HTTPS| API
     WEB -->|wagmi + viem| ESC
     WEB -->|approve| TOKEN
@@ -164,14 +167,14 @@ flowchart TB
 ### 9.3 Project lifecycle
 
 ```mermaid
-stateDiagram-v2
-    [*] --> Created
-    Created --> Accepted: freelancer accepts
-    Accepted --> Created: resolver reassigned before funding
-    Created --> Cancelled: cancel or reject
-    Accepted --> Cancelled: cancel
-    Accepted --> Funded: client funds
-    Funded --> Completed: all milestones final
+flowchart TD
+    START([Project created]) --> CREATED[Created]
+    CREATED -->|Freelancer accepts| ACCEPTED[Accepted]
+    ACCEPTED -->|Resolver reassigned before funding| CREATED
+    CREATED -->|Client cancels or freelancer rejects| CANCELLED[Cancelled]
+    ACCEPTED -->|Client cancels| CANCELLED
+    ACCEPTED -->|Client funds project| FUNDED[Funded]
+    FUNDED -->|All milestones reach a final state| COMPLETED[Completed]
 ```
 
 A dispute applies to an individual milestone; there is no separate project-level Disputed state. A funded project reaches Completed when all milestones are Paid, Resolved or Cancelled.
