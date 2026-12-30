@@ -95,6 +95,11 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Decision:** An unfunded project cancelled by either participant becomes Cancelled independently of its milestone states.
 - **Status:** Approved.
 
+### DEC-017: Frontend Framework
+- **Decision:** Use Next.js with TypeScript for the MilestoneX MVP1 frontend.
+- **Reason:** Provides a single TypeScript-based application foundation for the user interface and future application services.
+- **Status:** Approved.
+
 ### DEC-016: Settlement Transfers and Failure Handling
 - **Decision:** Settlement uses direct token transfers to the appropriate recipients; there is no separate withdrawal or claim function.
 - **Decision:** A settlement that includes multiple transfers must be atomic. If any transfer fails, the entire transaction reverts and no related milestone or project state changes.
