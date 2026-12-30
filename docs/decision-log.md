@@ -111,6 +111,13 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Reason:** Provides a TypeScript-friendly wallet and Ethereum interaction stack that integrates with the approved frontend architecture.
 - **Status:** Approved.
 
+### DEC-020: MVP1 Backend Implementation
+- **Decision:** Use Next.js Route Handlers (API routes) as the backend API for MVP1, within the Next.js + TypeScript application.
+- **Scope:** Handle wallet-signature authentication, off-chain application operations and notification delivery. Backend services must not authorise escrow transfers or override confirmed contract state.
+- **Qualification:** This decision does not select the event-indexing worker/runtime or hosting provider. Signed-nonce challenge details, session lifetime and authentication design remain pending.
+- **Reason:** Keep the MVP1 application architecture simple by using the approved Next.js foundation rather than introducing a separate backend application.
+- **Status:** Approved.
+
 ### DEC-016: Settlement Transfers and Failure Handling
 - **Decision:** Settlement uses direct token transfers to the appropriate recipients; there is no separate withdrawal or claim function.
 - **Decision:** A settlement that includes multiple transfers must be atomic. If any transfer fails, the entire transaction reverts and no related milestone or project state changes.
