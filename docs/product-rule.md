@@ -1,7 +1,7 @@
 # MilestoneX MVP1 Product Rules
 
-**Step 0.2 · Draft 1.2 · 30 December 2026**  
-**Status:** Draft 1.3 — resolver assignment and capacity rule confirmed
+**Step 0.2 · Draft 1.3 · 30 December 2026**  
+**Status:** Draft 1.3 — resolver pool, funded-project capacity and rejection rules reconciled
 
 ## 1. Scope
 
@@ -50,9 +50,13 @@ No administrator may arbitrarily withdraw or move escrow funds. MVP1 has no paus
 9. The freelancer must accept or reject the project on-chain.
 10. The client cannot fund the project until the freelancer accepts.
 
-The assigned resolver and applicable fees must be visible to both parties before the freelancer accepts. The resolver must be different from the client and freelancer. A resolver may have no more than 10 active projects assigned at any time. A project counts as active from creation until it reaches Completed or Cancelled, including while it is awaiting freelancer acceptance or funding. Project creation must revert if the configured resolver already has 10 active projects. The resolver's active-project count increases once when a project is created and decreases once when that project first reaches Completed or Cancelled; duplicate state transitions must not decrement it again.
+The platform maintains a registry of approved resolvers and may add or suspend resolver eligibility. MVP1 should begin with a target pool of three approved resolvers; this is an operational starting target, not a protocol-wide maximum. The platform assigns one eligible resolver to each project. The client cannot select, replace or override the resolver.
 
-Project terms, fee rates, token address and fee recipient addresses are immutable after creation.
+The assigned resolver and applicable fees must be visible to both parties before the freelancer accepts. The resolver must be different from the client and freelancer. Each resolver may have no more than 10 funded active projects at a time. An unfunded project does not consume resolver capacity. The resolver's funded-active count increases exactly once when the project is successfully funded and decreases exactly once when the funded project first becomes Completed or Cancelled. Rejected or otherwise cancelled unfunded projects do not affect the count. Duplicate state transitions must never cause a second decrement.
+
+The resolver assigned at project creation is provisional until funding. If that resolver becomes unavailable or reaches capacity before funding, only the platform may reassign the project to another approved eligible resolver. Any reassignment must be recorded on-chain, visible to both parties, and require the freelancer to confirm acceptance again. The resolver assignment becomes immutable once funding succeeds. Funding must revert if the assigned resolver is inactive, conflicts with a participant, or already has 10 funded active projects. The platform must not bypass the capacity check.
+
+All other project terms, fee rates, token address and treasury address are immutable after creation. The resolver address may change only under the pre-funding reassignment rule above.
 
 To change terms before funding, the project must be cancelled and recreated. Additional work requires a new project.
 
@@ -215,7 +219,7 @@ A project is **Completed** when every milestone is in one of these final states:
 
 This rule applies whether the project ends through normal milestone settlement or mutual cancellation after funding.
 
-A project is **Cancelled** when either participant cancels it before funding.
+A project is **Cancelled** when either participant cancels it before funding, or when the freelancer rejects the invitation. Freelancer rejection permanently cancels the project and all its milestones; no escrow funds are transferred.
 
 Once a project is Completed or Cancelled:
 
@@ -279,8 +283,10 @@ Evidence uploads and off-chain messages do not require an on-chain transaction.
 
 ## 15. Known Limitations
 
-- The single resolver is a centralised point of trust.
-- Resolver inactivity can leave disputed funds locked unless the parties agree to mutual cancellation.
+- Dispute resolution remains centralised within each project: one assigned resolver makes the final MVP1 decision.
+- Resolver inactivity or loss of the assigned resolver key can leave disputed funds locked unless the parties agree to mutual cancellation.
+- The platform's resolver registry and assignment authority are privileged controls and must be protected; they cannot withdraw or redirect escrow funds.
+- Suspending a resolver prevents new assignments but does not silently replace the resolver on already funded projects.
 - MVP1 has no administrative override for locked funds.
 - Testnet data and deployments may be reset.
 - CAPMAN test tokens have no real-money value.
@@ -296,7 +302,10 @@ Before contract deployment, confirm:
 - [ ] CAPMAN does not have transfer fees, burn-on-transfer or rebasing behaviour.
 - [ ] Testers have a reliable way to obtain CAPMAN.
 - [ ] Any token owner, pause or blacklist powers are documented.
-- [ ] Treasury and resolver fee recipient addresses are configured.
+- [ ] Treasury address and the approved resolver registry are configured.
+- [ ] At least three approved resolvers are available for the initial operating target.
+- [ ] Resolver eligibility, participant-conflict checks, reassignment-before-funding and the 10-funded-active-project cap are tested.
+- [ ] Resolver counts increment only on successful funding and decrement once on first Completed or Cancelled transition.
 - [ ] Fee calculations and rounding are covered by tests.
 - [ ] Project completion and cancellation rules are covered by tests.
 - [ ] All milestone transitions and role restrictions are covered by tests.
@@ -304,6 +313,6 @@ Before contract deployment, confirm:
 ---
 
 **Document owner:** MilestoneX Project  
-**Version:** Draft 1.2  
+**Version:** Draft 1.3  
 **Date:** 30 December 2026  
-**Reconciliation:** Reconciled with Phase 1 Users, Journeys and Requirements Draft 1.2
+**Reconciliation:** Reconciled with Phase 1 Users, Journeys and Requirements Draft 1.3
