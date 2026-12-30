@@ -125,6 +125,15 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Reason:** Provides a relational data store for the platform's structured application records and searchable blockchain read model.
 - **Status:** Approved.
 
+### DEC-022: MVP1 Evidence Object Storage
+- **Decision:** Use Cloudflare R2 Standard object storage with a private bucket for project submissions and dispute evidence.
+- **Access model:** Next.js Route Handlers authenticate the user, verify project membership or assigned-resolver access, and issue short-lived, object-specific presigned upload/download URLs. The browser must never receive R2 account credentials. Do not make the evidence bucket public.
+- **Controls:** Enforce file-size and content-type allowlists, use opaque non-guessable object keys, store object metadata in PostgreSQL, and apply a documented retention/deletion policy. Store only necessary references or hashes on-chain; do not put private evidence content on-chain.
+- **Free-tier rationale:** Cloudflare's published R2 Standard free allowance includes 10 GB-month storage, 1 million Class A operations and 10 million Class B operations per month, with no egress charge. The free allowance is limited to Standard storage; usage beyond it is billable.
+- **Qualification:** This is the MVP1 provider choice. Account setup, exact upload limits, retention period and implementation remain to be completed and tested.
+- **Reason:** R2 offers an S3-compatible object-storage service with a useful free allowance and no egress fees, while keeping private evidence separate from the relational database.
+- **Status:** Approved.
+
 ### DEC-016: Settlement Transfers and Failure Handling
 - **Decision:** Settlement uses direct token transfers to the appropriate recipients; there is no separate withdrawal or claim function.
 - **Decision:** A settlement that includes multiple transfers must be atomic. If any transfer fails, the entire transaction reverts and no related milestone or project state changes.
