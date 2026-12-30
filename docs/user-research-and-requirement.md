@@ -1,5 +1,5 @@
 MilestoneX Phase 1: Users, Journeys and Requirements
-MVP1 · Draft 1.1 · 29 December 2026
+MVP1 · Draft 1.2 · 30 December 2026
 Reference: Product Rules Draft 1.1
 1. Overview
 MilestoneX is a milestone-based freelance escrow platform. It allows clients to reserve CAPMAN test tokens in an escrow contract and pay freelancers as agreed milestones are completed.
@@ -86,6 +86,19 @@ flowchart TD
     H --> I[Platform fee deducted from freelancer award]
     I --> J[Client and freelancer receive their allocations]
     J --> K[Milestone becomes Resolved]
+4.5 Dispute Resolver journey
+The resolver acts only after the evidence window closes and can settle only the disputed milestone assigned to them.
+flowchart TD
+    A[Receive dispute notification] --> B[Wait for evidence window to close]
+    B --> C[Review project terms and both parties' evidence]
+    C --> D[Choose freelancer gross award within permitted limit]
+    D --> E[Record resolution reason]
+    E --> F[Submit resolution transaction]
+    F --> G{Transaction confirmed?}
+    G -->|No| H[Show failure; dispute remains unresolved]
+    G -->|Yes| I[Resolver fee and platform fee distributed]
+    I --> J[Freelancer and client receive allocations]
+    J --> K[Milestone becomes Resolved]
 Journey rules:
     • A pending transaction must never be displayed as a confirmed success.
     • A milestone approval and its payment happen in the same transaction.
@@ -110,7 +123,7 @@ Story: As a client, I want to define the project and milestones so that both par
     • Client, freelancer and resolver addresses are different.
     • CAPMAN token address, fee rates and fee recipient addresses are recorded.
     • Platform fee is 2%; resolver fee is 1%.
-    • Fee rates and recipient addresses cannot be changed after project creation.
+    • Fee rates and recipient addresses are immutable after project creation.
       
     • Validation:
         ◦ Every milestone amount must be greater than zero.
@@ -265,22 +278,16 @@ Records	Show transaction history and confirmed project activity	US-08
 Disputes	Open disputes, collect evidence and allow authorized resolution	US-10, 11, 12
 Cancellation	Propose, withdraw, accept, reject and execute mutual cancellation	US-13
 Payments	Calculate fees and distribute funds to the correct recipients	US-07, 12, 13, 15
-Notifications
-
-Project completion 
-	Notify users about relevant project events and deadlines.
-Mark a project Completed when every milestone is Paid, Resolved or Cancelled. Mark an unfunded cancelled project Cancelled. Prevent further activity on final projects. 
-	US-14
-
-US-09, US-13 
+Notifications	Notify users about relevant project events and deadlines	US-14
+Project completion	Mark a funded project Completed when every milestone is Paid, Resolved or Cancelled. Mark an unfunded cancelled project Cancelled independently of milestone states. Prevent further activity on final projects.	US-09, US-13
 
 6.1 Project lifecycle requirements
     • A project must be created before it can be accepted or funded.
     • The freelancer must accept before the client can fund.
     • Funding must cover the exact full project budget.
     • Project terms cannot be changed after creation.
-    • A project is final only when every milestone is Paid, Resolved or Cancelled.
-    • A project cancelled before funding has no escrow balance.
+    • A funded project can become Completed only when every milestone is Paid, Resolved or Cancelled.
+    • An unfunded project can become Cancelled independently of its milestone states and has no escrow balance.
     • A funded project can be cancelled through the agreed mutual cancellation process.
     • Already Paid or Resolved milestones must not be altered by later cancellation.
 6.2 Milestone lifecycle requirements
@@ -297,7 +304,7 @@ No unauthorized or duplicate transition may be allowed.
     • The resolver fee is 1% of the full disputed milestone amount.
     • The resolver fee is deducted before the disputed amount is allocated.
     • The resolver fee does not apply to ordinary milestone approval or mutual cancellation.
-    • Fee rates and recipient addresses are recorded for each project and cannot be changed while the project is active.
+    • Fee rates and recipient addresses are recorded for each project and are immutable after project creation.
     • All calculations use CAPMAN's smallest unit and must handle rounding consistently.
     • No settlement may distribute more than the milestone's available escrow balance.
 7. Non-Functional Requirements
@@ -358,4 +365,4 @@ Phase 1 is complete only when the following conditions are satisfied:
 Phase 1 completion decision: Pending the outstanding exit-gate items.
 
 Document owner: MilestoneX Project
-Status: Draft 1.1 — Under review
+Status: Draft 1.2 — Under review
