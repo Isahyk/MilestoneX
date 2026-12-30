@@ -108,7 +108,7 @@ This document records approved product and technical decisions for MilestoneX. D
 ## Future Decisions
 
 The following areas have not yet been finalised and must be documented when decisions are made:
-- Frontend architecture and framework.
+- Frontend architecture.
 - Backend technology and authentication implementation details.
 - Evidence storage and file-access design.
 - Event indexing and transaction-history infrastructure.
