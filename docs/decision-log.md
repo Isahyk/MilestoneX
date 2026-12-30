@@ -60,7 +60,7 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Status:** Approved.
 
 ### DEC-010: Project Terms and Platform Configuration
-- **Decision:** Project terms, the configured CAPMAN token address, treasury address, fee rates and platform fee recipient are copied into each project and immutable after project creation. The contract assigns an eligible resolver from the approved registry in rotation at creation; the resolver address is provisional until funding and locks when funding succeeds.
+- **Decision:** All project terms other than the resolver assignment, the configured CAPMAN token address, treasury address, fee rates and platform fee recipient are copied into each project and immutable after project creation. The contract assigns an eligible resolver from the approved registry in rotation at creation; the resolver address is provisional until funding and locks when funding succeeds.
 - **Reassignment:** An authorized platform administrator may reassign the resolver before funding. Reassignment must be recorded on-chain, returns the project to Created, clears prior freelancer acceptance and requires the freelancer to accept again before funding. No resolver reassignment is permitted after funding.
 - **Reason:** Protect the accepted settlement terms while allowing the platform to manage resolver eligibility and capacity before funds are committed.
 - **Status:** Approved.
