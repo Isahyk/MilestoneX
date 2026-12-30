@@ -30,7 +30,7 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Decision:** The platform maintains an approved resolver registry and assigns one resolver to each project. The client cannot select, replace or override the resolver.
 - **Initial operating target:** Begin MVP1 operations with three approved resolvers. This is a launch target, not a hard-coded global maximum; the platform may approve additional resolvers as demand grows.
 - **Capacity:** Each resolver may have no more than 10 funded active projects. Unfunded projects do not consume capacity.
-- **Assignment:** The resolver assigned at project creation is provisional until funding. Only the platform may reassign it before funding. Reassignment must be recorded on-chain and requires the freelancer to accept the updated assignment again. The assignment becomes immutable when funding succeeds.
+- **Assignment:** The contract assigns an eligible resolver from the approved registry in rotation at project creation. An authorized platform administrator may reassign the resolver before funding. Reassignment must be recorded on-chain, returns the project to Created, clears prior freelancer acceptance and requires the freelancer to accept again before funding. The resolver assignment locks when funding succeeds.
 - **Accounting:** Increase the resolver's funded-active count exactly once on successful funding; decrease it exactly once when the funded project first reaches Completed or Cancelled. Rejected or cancelled unfunded projects do not affect the count. Prevent duplicate decrements.
 - **Funding guard:** Funding must revert if the assigned resolver is inactive, conflicts with the client or freelancer, or already has 10 funded active projects.
 - **Reason:** Avoid a single-resolver bottleneck, prevent client-controlled selection and limit individual resolver workload.
@@ -60,10 +60,11 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Status:** Approved.
 
 ### DEC-010: Project Terms and Platform Configuration
-- **Decision:** Project terms, the configured CAPMAN token address, platform-assigned resolver address, treasury address, fee rates and fee recipient addresses are copied into each project and immutable after project creation.
-- **Reason:** Protect the agreement both participants accepted and prevent later changes to settlement terms.
+- **Decision:** Project terms, the configured CAPMAN token address, treasury address, fee rates and platform fee recipient are copied into each project and immutable after project creation. The contract assigns an eligible resolver from the approved registry in rotation at creation; the resolver address is provisional until funding and locks when funding succeeds.
+- **Reassignment:** An authorized platform administrator may reassign the resolver before funding. Reassignment must be recorded on-chain, returns the project to Created, clears prior freelancer acceptance and requires the freelancer to accept again before funding. No resolver reassignment is permitted after funding.
+- **Reason:** Protect the accepted settlement terms while allowing the platform to manage resolver eligibility and capacity before funds are committed.
 - **Status:** Approved.
-- **Implication:** If terms need to change before funding, the unfunded project must be cancelled and recreated.
+- **Implication:** Other project terms cannot be changed after creation. Resolver changes before funding must follow the controlled reassignment and re-acceptance process.
 
 ### DEC-011: Project and Milestone Limits
 - **Decision:** Each project contains between 1 and 10 milestones. Every milestone has a positive amount, and the project budget equals the sum of milestone amounts.
