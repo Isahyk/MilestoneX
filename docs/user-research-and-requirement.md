@@ -142,7 +142,7 @@ Story: As a client, I want to define the project and milestones so that both par
 US-03 — Accept or reject invitation (P0)
 Story: As a freelancer, I want to review the project before accepting the work.
     • Who: The freelancer named in the project.
-    • Success: View the project scope, milestones, budget, platform-assigned resolver and fees, then accept or reject.
+    • Success: View the project scope, milestones, budget, platform-assigned resolver and fees, then accept or reject. Acceptance permits the client to fund. Rejection immediately and permanently changes the project and every milestone to Cancelled; it is not a temporary decline, and no escrow transfer occurs.
     • Failures: Wrong wallet, project already answered, project cancelled or invalid project state. If the platform reassigns the resolver before funding, the previous acceptance is invalidated and the freelancer must accept the updated assignment again.
     • Authorization: Only the named freelancer can accept or reject.
 US-04 — Fund escrow (P0)
@@ -290,6 +290,7 @@ Project completion	Mark a funded project Completed when every milestone is Paid,
 6.1 Project lifecycle requirements
     • A project must be created before it can be accepted or funded.
     • The freelancer must accept before the client can fund.
+    • If the freelancer rejects the invitation, the project and all its milestones must immediately and permanently become Cancelled; no funding or escrow transfer is permitted.
     • Funding must cover the exact full project budget.
     • Project terms cannot be changed after creation.
     • A funded project can become Completed only when every milestone is Paid, Resolved or Cancelled.
