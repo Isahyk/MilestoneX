@@ -1,6 +1,6 @@
 MilestoneX Phase 1: Users, Journeys and Requirements
 MVP1 · Draft 1.3 · 30 December 2026
-Reference: Product Rules Draft 1.2
+Reference: Product Rules Draft 1.3
 1. Overview
 MilestoneX is a milestone-based freelance escrow platform. It allows clients to reserve CAPMAN test tokens in an escrow contract and pay freelancers as agreed milestones are completed.
 MVP1 operates exclusively on Base Sepolia. Its test tokens are not intended to represent real-money value.
@@ -38,7 +38,7 @@ J6 — Get paid	Client approves milestone and payment is executed	Failed transfe
 J7 — Dispute	Participant opens dispute, parties submit evidence and resolver decides	Invalid dispute, missed evidence window or resolver unavailable
 J8 — Cancel	Cancel before funding or propose a mutual split after funding	Proposal rejected, expired, withdrawn or invalidated
 4.2 Client journey
-The client creates the project using the platform-configured resolver and treasury, commits the funds and authorizes milestone payments. The client cannot select or override either configured address. The resolver and treasury addresses are copied into the project at creation and remain immutable.
+The client creates the project using a platform-assigned resolver and the configured treasury, commits the funds and authorizes milestone payments. The client cannot select or override either address. The resolver assignment is provisional before funding and can be changed only by the platform under the documented reassignment rule; reassignment is recorded and requires the freelancer to accept again. The resolver assignment is locked when funding succeeds. The treasury address is copied into the project at creation and remains immutable.
 flowchart TD
     A[Visit MilestoneX] --> B[Connect wallet]
     B --> C[Switch to Base Sepolia]
@@ -101,10 +101,12 @@ flowchart TD
     J --> K[Milestone becomes Resolved]
 Journey rules:
     • A pending transaction must never be displayed as a confirmed success.
+    • Resolver assignment is controlled by the platform from an approved resolver registry; the client cannot select or change it.
     • A milestone approval and its payment happen in the same transaction.
     • A disputed milestone cannot be paid through ordinary approval.
     • Other eligible milestones can continue while one milestone is disputed.
     • Resolver unavailability does not automatically release escrow funds.
+    • The platform may suspend a resolver from receiving new assignments; this does not change resolver assignments on funded projects.
     • A failed on-chain transaction must not change the milestone's confirmed state.
 5. User Stories and Acceptance Criteria
 For every on-chain action, the contract must enforce the caller's authorization and the current state. The UI must distinguish pending transactions from confirmed transactions. A reverted transaction must leave the relevant state and balances unchanged.
@@ -120,10 +122,10 @@ Story: As a client, I want to define the project and milestones so that both par
     • Success:
     • Project contains 1–10 valid milestones.
     • Total project budget equals the sum of milestone amounts.
-    • Client, freelancer and resolver addresses are different.
-    • CAPMAN token address, fee rates and fee recipient addresses are recorded.
+    • Client, freelancer and assigned resolver addresses are different.
+    • CAPMAN token address, fee rates, treasury address and provisional resolver assignment are recorded.
     • Platform fee is 2%; resolver fee is 1%.
-    • Fee rates and recipient addresses are immutable after project creation.
+    • Treasury address, token address and fee rates are immutable after project creation; resolver assignment can be changed only by the platform before funding, with an on-chain record and renewed freelancer acceptance. It is immutable after funding.
       
     • Validation:
         ◦ Every milestone amount must be greater than zero.
@@ -131,14 +133,17 @@ Story: As a client, I want to define the project and milestones so that both par
         ◦ Deadlines must be valid future timestamps.
         ◦ Client, freelancer and resolver addresses must be different.
         ◦ The configured CAPMAN token, treasury and fee rates must be recorded for the project.
-        ◦ Terms must remain immutable after creation.
+        ◦ The platform assigns the resolver from its approved resolver registry; the client cannot choose or override the assignment.
+        ◦ The assigned resolver must differ from the client and freelancer.
+        ◦ The platform may reassign the resolver before funding only; reassignment must be recorded and the freelancer must accept the updated assignment again.
+        ◦ Once funded, the resolver assignment is immutable.
     • Failures: Missing information, invalid addresses, zero amounts, invalid deadlines or inconsistent budget.
     • Authorization: Only the creating wallet becomes the client.
 US-03 — Accept or reject invitation (P0)
 Story: As a freelancer, I want to review the project before accepting the work.
     • Who: The freelancer named in the project.
-    • Success: View the project scope, milestones, budget, resolver and fees, then accept or reject.
-    • Failures: Wrong wallet, project already answered, project cancelled or invalid project state.
+    • Success: View the project scope, milestones, budget, platform-assigned resolver and fees, then accept or reject.
+    • Failures: Wrong wallet, project already answered, project cancelled or invalid project state. If the platform reassigns the resolver before funding, the previous acceptance is invalidated and the freelancer must accept the updated assignment again.
     • Authorization: Only the named freelancer can accept or reject.
 US-04 — Fund escrow (P0)
 Story: As a client, I want to fund the full agreed budget so that the freelancer can verify that the funds are reserved.
@@ -186,7 +191,7 @@ Story: As a client or freelancer, I want to verify payments and project transact
 US-09 — Cancel before funding (P0)
 Story: As a client or freelancer, I want to cancel an unfunded project if we decide not to proceed.
     • Who: Either project participant.
-    • Success: The project becomes permanently Cancelled. All milestones become Cancelled. No escrow funds are transferred because the project is unfunded. Freelancer rejection also causes this outcome.
+    • Success: The project becomes permanently Cancelled. All milestones become Cancelled. No escrow funds are transferred because the project is unfunded. Freelancer rejection also causes this outcome and must be treated as a permanent cancellation, not merely a declined invitation.
     • Failures: Project already funded or already cancelled.
     • Authorization: Either the client or freelancer can cancel independently before funding.
 US-10 — Open dispute (P1)
@@ -194,9 +199,10 @@ Story: As an eligible participant, I want to dispute a milestone when we cannot 
     • Who: The client or freelancer, subject to the dispute rules.
     • Success: Record the dispute reason and move the eligible milestone to Disputed.
     • Eligibility:
-        ◦ Either party can dispute a Submitted or Revision Requested milestone.
-        ◦ A freelancer can dispute an unreviewed submission after 10 days.
-        ◦ A client can dispute a Pending milestone 7 days after its deadline if work has not been submitted.
+        ◦ The client may dispute a Submitted milestone when the submitted work does not meet the agreed requirements.
+        ◦ A freelancer may dispute a Submitted milestone only when it remains unreviewed for 10 days after submission; the freelancer cannot use this inactivity ground earlier.
+        ◦ Either party may dispute a Revision Requested milestone.
+        ◦ Only the client may dispute a Pending milestone, and only after 7 days have passed since its deadline with no work submitted.
     • Failures: Dispute opened too early, milestone already settled, already disputed, invalid state or caller not a participant.
     • Authorization: Only the project client or freelancer can open a dispute.
 US-11 — Submit dispute evidence (P1)
@@ -301,7 +307,7 @@ No unauthorized or duplicate transition may be allowed.
 6.3 Payment and fee requirements
     • All project payments use the configured CAPMAN token.
     • The platform fee is 2% of the freelancer's gross award.
-    • The resolver fee is 1% of the full disputed milestone amount. The resolver is assigned by platform-controlled contract configuration, not selected by the client. A resolver may have no more than 10 active projects assigned at a time. A project counts as active from creation until it reaches Completed or Cancelled, including while awaiting freelancer acceptance or funding. Project creation must fail if the configured resolver already has 10 active projects. Increase the active-project count once at creation and decrease it once on the first transition to Completed or Cancelled.
+    • The resolver fee is 1% of the full disputed milestone amount. The platform assigns each project a resolver from its approved resolver registry; the client cannot select or override the assignment. MVP1 targets an initial pool of three approved resolvers, with no hard-coded global maximum. Each resolver may have at most 10 funded active projects. Unfunded projects do not consume capacity. Increment the resolver's count exactly once on successful project funding and decrement exactly once when the funded project first becomes Completed or Cancelled. Funding must fail if the assigned resolver is inactive, conflicts with a project participant or already has 10 funded active projects. Before funding, only the platform may reassign a resolver; the reassignment must be recorded and freelancer acceptance renewed. The assignment is immutable after funding.
     • The resolver fee is deducted before the disputed amount is allocated.
     • The resolver fee does not apply to ordinary milestone approval or mutual cancellation.
     • Fee rates and recipient addresses are recorded for each project and are immutable after project creation.
@@ -312,7 +318,7 @@ Security
     • The contract must enforce role permissions and valid state transitions.
     • No private keys or seed phrases must ever be requested or stored.
     • Contract functions must protect against reentrancy and duplicate settlement.
-    • Only the platform-configured resolver recorded for the project may settle disputes. A resolver may have no more than 10 active projects assigned at a time. A project counts as active from creation until it reaches Completed or Cancelled, including while awaiting freelancer acceptance or funding. Project creation must fail when the configured resolver already has 10 active projects. Increase the count once at creation and decrease it once on the first transition to Completed or Cancelled.
+    • Only the platform-assigned resolver recorded for the funded project may settle disputes. Resolver assignments come from an approved platform registry; clients cannot choose or override them. Each resolver may have no more than 10 funded active projects. Unfunded projects do not consume capacity. Increment the count once on successful funding and decrement it once on the first transition to Completed or Cancelled. Reassignment is permitted only by the platform before funding, must be recorded, and requires renewed freelancer acceptance. The assignment is immutable after funding.
     • Administrative functions must not permit arbitrary escrow withdrawals.
     • Token transfers and balance changes must be validated.
 Reliability
@@ -341,7 +347,7 @@ Maintainability and Testing
     • The system must be tested on Base Sepolia before public beta.
     • Contract events must provide enough information for reliable transaction indexing.
     • Financial integrity: Fee calculations, rounding and fund distributions must be accurate. Total distributions must never exceed the available escrow balance. Failed transfers must revert the entire settlement transaction.
-    • 
+    • Resolver registry changes, resolver assignment, pre-funding reassignment, participant-conflict checks, capacity limits and exactly-once capacity accounting must be tested.
 8. Prioritized Backlog
 Priority	Features
 P0 — Must ship	Wallet connection, network validation, nonce authentication, project creation, freelancer acceptance, milestone definition, CAPMAN approval and funding, submission, revision, approval, payment, transaction history, pre-funding cancellation and Base Sepolia deployment
@@ -358,11 +364,11 @@ Phase 1 is complete only when the following conditions are satisfied:
     • ☑ Features prioritized into P0, P1 and P2.
     • ☑ Main success and failure paths documented.
     • ☐ Journey diagrams reviewed and approved.
-    • ☐ Payment, fee and cancellation requirements reconciled with Product Rules Draft 1.2.
+    • ☑ Payment, fee, resolver, rejection and cancellation requirements reconciled with Product Rules Draft 1.3.
     • ☐ At least two or three potential users interviewed and research findings updated.
-    • ☐ Every P0 workflow has a defined success path, failure path and authorization rule.
-    • ☐ No unresolved contradictions remain between this document and the product rules.
-Phase 1 completion decision: Pending the outstanding exit-gate items.
+    • ☑ Every P0 workflow has a defined success path, failure path and authorization rule.
+    • ☑ No unresolved contradictions remain between this document and Product Rules Draft 1.3.
+Phase 1 completion decision: Pending user interviews and journey-diagram review. Reconciliation, contradiction review and P0 workflow definition are complete.
 
 Document owner: MilestoneX Project
 Status: Draft 1.3 — Under review
