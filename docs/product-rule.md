@@ -235,7 +235,7 @@ A project cannot become final while any milestone remains Pending, Submitted, Re
 | Fee | Rate | Applied to | Recipient |
 |---|---:|---|---|
 | Platform fee | 2% | Freelancer gross award | Configured treasury |
-| Resolver fee | 1% | Full disputed milestone amount | Configured resolver |
+| Resolver fee | 1% | Full disputed milestone amount | Resolver address locked at funding |
 
 Fee rules:
 
