@@ -1,0 +1,305 @@
+# MilestoneX MVP1 Product Rules
+
+**Step 0.2 · Draft 1.1 · 30 December 2026**  
+**Status:** Updated and reconciled with Phase 1 Requirements Draft 1.1
+
+## 1. Scope
+
+MilestoneX MVP1 is a testnet milestone-based escrow application operating exclusively on Base Sepolia. Payments use the existing CAPMAN test token. CAPMAN has no real-money value. MilestoneX is not an audited protocol, legal escrow provider or production financial service.
+
+| Setting | MVP1 rule |
+|---|---|
+| Network | Base Sepolia only |
+| Payment token | Existing CAPMAN test token |
+| Participants | One client and one freelancer per project |
+| Dispute resolver | One authorised resolver per project |
+| Platform fee | 2% of freelancer gross award |
+| Resolver fee | 1% of full disputed milestone amount |
+| Milestones | 1–10 per project |
+| Revision rounds | Maximum 2 per milestone |
+| Client review period | 3 days |
+| Additional response period | 7 days |
+| Dispute evidence window | 3 days |
+| Automatic payment or refund | Not supported |
+| Mainnet | Out of scope |
+
+## 2. Roles and Permissions
+
+| Role | May | May not |
+|---|---|---|
+| Client | Create and fund projects, request revisions, approve milestones, open disputes and agree to cancellation | Withdraw escrow independently |
+| Freelancer | Accept or reject projects, submit work, open disputes and agree to cancellation | Release payment to themselves |
+| Resolver | Resolve eligible disputed milestones | Withdraw funds independently, resolve unrelated milestones or resolve their own projects |
+
+Roles belong to each project. One wallet may be a client in one project and a freelancer in another.
+
+The client, freelancer and resolver must be three different addresses.
+
+No administrator may arbitrarily withdraw or move escrow funds. MVP1 has no pause function or administrative override for dispute outcomes.
+
+## 3. Project Creation and Acceptance
+
+1. The client creates the project on-chain and specifies the freelancer and resolver addresses.
+2. Each project must have a title, description, project deadline and between 1 and 10 milestones.
+3. Each milestone must have a title, deliverable, acceptance criteria, amount and deadline.
+4. Every milestone amount must be greater than zero.
+5. The project budget must equal the sum of all milestone amounts.
+6. Deadlines must be valid future timestamps when the project is created.
+7. Client, freelancer and resolver addresses must be different.
+8. The project records the CAPMAN token, platform fee rate, resolver fee rate and applicable fee recipient addresses.
+9. The freelancer must accept or reject the project on-chain.
+10. The client cannot fund the project until the freelancer accepts.
+
+The resolver and applicable fees must be visible to both parties before the freelancer accepts.
+
+Project terms, fee rates, token address and fee recipient addresses cannot be changed after creation.
+
+To change terms before funding, the project must be cancelled and recreated. Additional work requires a new project.
+
+## 4. Funding
+
+1. Only the client may fund the project.
+2. Funding is permitted only after freelancer acceptance.
+3. The client must approve the required CAPMAN token allowance.
+4. The client must fund the entire project budget in one transaction.
+5. Partial and excess funding are not supported.
+6. The contract must accept only the configured CAPMAN token.
+7. The contract must verify that the exact required amount was received.
+8. Funding can happen only once.
+9. Work may begin only after funding is confirmed on-chain.
+
+A failed funding transaction must not mark the project as funded.
+
+## 5. Milestone Workflow
+
+| Current state | Permitted next states |
+|---|---|
+| Pending | Submitted, Disputed, Cancelled |
+| Submitted | Paid, Revision Requested, Disputed, Cancelled |
+| Revision Requested | Submitted, Disputed, Cancelled |
+| Disputed | Resolved, Cancelled |
+| Paid | None — final |
+| Resolved | None — final |
+| Cancelled | None — final |
+
+Rules:
+
+- Only the freelancer may submit milestone work.
+- A submission must contain a work description and evidence reference.
+- Only the client may approve work or request revisions.
+- Approval and payment happen in the same transaction.
+- A disputed milestone cannot be paid through ordinary approval.
+- Milestones may be submitted and settled in any order.
+- A milestone can be settled only once.
+- Paid, Resolved and Cancelled milestones are final.
+- A paid or resolved milestone cannot be reversed or modified by later cancellation.
+
+## 6. Revisions
+
+1. A revision request must explain what is missing or incorrect against the agreed acceptance criteria.
+2. Revision requests are recorded on-chain.
+3. A maximum of two revision rounds is allowed per milestone.
+4. After two revision rounds, the client may approve or dispute the milestone but cannot request another revision.
+5. New features or additional scope are not revisions.
+
+## 7. Inactivity and Review Periods
+
+Inactivity does not automatically release, refund or transfer escrow funds. It only makes a dispute eligible under the following rules.
+
+| Situation | When a dispute may be opened |
+|---|---|
+| No work submitted by milestone deadline | Client may dispute 7 days after the deadline |
+| Submitted work not reviewed | Freelancer may dispute 10 days after submission |
+
+For an unreviewed submission, the 10-day period consists of the 3-day client review period plus the additional 7-day response period.
+
+The platform should send reminders when relevant deadlines or review periods pass.
+
+A missed deadline does not automatically change a milestone's state.
+
+## 8. Disputes and Resolution
+
+1. A dispute applies to one milestone only.
+2. Other eligible milestones continue normally.
+3. Either party may dispute a Submitted or Revision Requested milestone, subject to the inactivity rules.
+4. A Pending milestone may be disputed by the client only after the eligibility period in Section 7.
+5. Both parties have three days from dispute opening to submit evidence.
+6. Evidence may include deliverables, revision history, communication records and proof of missed deadlines.
+7. The resolver may decide only after the evidence window closes.
+8. The resolver must record a reason for the decision.
+9. The resolver's decision is final within MVP1.
+
+### 8.1 Dispute allocation
+
+The resolver determines the freelancer's gross award from the amount remaining after the resolver fee.
+
+The calculation is:
+
+1. Disputed milestone amount = full milestone amount.
+2. Resolver fee = 1% of the full disputed milestone amount.
+3. Amount remaining = disputed milestone amount minus resolver fee.
+4. Freelancer gross award = amount chosen by the resolver, between zero and the remaining amount.
+5. Client refund = amount remaining minus freelancer gross award.
+6. Platform fee = 2% of the freelancer gross award.
+7. Freelancer net payment = freelancer gross award minus platform fee.
+
+The recipients are:
+
+- Resolver receives the resolver fee.
+- Treasury receives the platform fee.
+- Freelancer receives the freelancer net payment.
+- Client receives the remaining refund.
+
+The resolver fee is deducted before the dispute allocation, even when the freelancer receives no award.
+
+Both fees are calculated using integer arithmetic in CAPMAN's smallest unit, with fractions rounded down. Total distributions must never exceed the disputed milestone's escrow balance.
+
+The resolver fee applies only to dispute resolution. It does not apply to ordinary milestone approval or mutual cancellation.
+
+Only the resolver address recorded for the project may resolve its disputes. The resolver cannot be the client or freelancer of that project.
+
+The resolver cannot independently withdraw funds or settle unrelated milestones.
+
+If the resolver is unavailable, disputed funds remain locked until the resolver becomes available or the parties reach an accepted mutual cancellation agreement.
+
+## 9. Cancellation and Refunds
+
+### 9.1 Before funding
+
+Either the client or freelancer may cancel an unfunded project independently.
+
+- The project becomes permanently Cancelled.
+- No escrow funds are transferred because the project has not been funded.
+- No further acceptance, funding or milestone activity is allowed.
+
+### 9.2 After funding
+
+A funded project may end through mutual agreement.
+
+1. Either party may propose a cancellation.
+2. The proposal must specify the freelancer's gross award for every unsettled milestone.
+3. The other participant must accept or reject the proposal on-chain.
+4. The proposer cannot accept their own proposal.
+5. Only one active cancellation proposal is allowed per project.
+6. The other participant has seven days to respond.
+7. The proposer may withdraw the proposal before acceptance.
+8. The proposal expires after seven days if it is not accepted.
+9. The proposal becomes invalid if an affected milestone changes state.
+10. Previously Paid or Resolved milestones are excluded.
+11. The accepted allocations are executed through the cancellation transaction.
+
+For each unsettled milestone:
+
+- Freelancer gross award is the amount agreed in the proposal.
+- Client receives the remaining milestone balance.
+- Platform fee is 2% of the freelancer gross award.
+- Freelancer receives the gross award minus the platform fee.
+- Treasury receives the platform fee.
+- No resolver fee applies.
+
+A full refund before work begins is a proposal in which the freelancer's gross award is zero.
+
+If the parties cannot agree, the affected milestones must use the dispute process.
+
+## 10. Project Completion and Final Status
+
+A project is **Completed** when every milestone is in one of these final states:
+
+- Paid
+- Resolved
+- Cancelled
+
+This rule applies whether the project ends through normal milestone settlement or mutual cancellation after funding.
+
+A project is **Cancelled** when either participant cancels it before funding.
+
+Once a project is Completed or Cancelled:
+
+- No new submissions are allowed.
+- No further milestone payments are allowed.
+- No new disputes or cancellation proposals may be opened.
+- Previously settled milestones remain unchanged.
+
+A project cannot become final while any milestone remains Pending, Submitted, Revision Requested or Disputed.
+
+## 11. Fees and Accounting
+
+| Fee | Rate | Applied to | Recipient |
+|---|---:|---|---|
+| Platform fee | 2% | Freelancer gross award | Configured treasury |
+| Resolver fee | 1% | Full disputed milestone amount | Configured resolver |
+
+Fee rules:
+
+1. No fee is charged for project creation or funding.
+2. The platform fee applies to ordinary milestone approval, dispute resolution and mutual cancellation.
+3. The resolver fee applies only to dispute resolution.
+4. The resolver fee is calculated before the disputed amount is allocated.
+5. Fee rates and recipient addresses are recorded for each project and cannot be changed while that project is active.
+6. All calculations use CAPMAN's smallest unit.
+7. Rounding is always down.
+8. Total distributions must not exceed the available milestone escrow balance.
+9. Fee calculations and recipient amounts must be visible to users before they sign a settlement transaction.
+
+## 12. Gas
+
+Whoever sends an on-chain transaction pays the gas in Base Sepolia test ETH.
+
+MilestoneX does not reimburse gas.
+
+Evidence uploads and off-chain messages do not require an on-chain transaction.
+
+## 13. Evidence, Access and Privacy
+
+1. Evidence files and communications remain off-chain.
+2. The contract stores only the necessary evidence reference or content hash.
+3. Personal or confidential information must never be stored directly on-chain.
+4. Anyone with access to a public IPFS identifier may be able to read the associated file.
+5. The backend verifies wallet ownership using a signed, single-use message.
+6. The backend validates all off-chain input.
+7. The contract independently enforces roles, permissions and state transitions.
+8. Hiding a user-interface button is not access control.
+9. Confirmed on-chain state is authoritative for all financial operations.
+
+## 14. Security and Technical Rules
+
+- Use reentrancy protection for fund-moving operations.
+- Follow checks-effects-interactions and safe token-transfer practices.
+- Validate caller permissions, project state, milestone state, token address and available balances.
+- Prevent duplicate funding and duplicate settlement.
+- Use timestamps in seconds.
+- Use CAPMAN's smallest unit for all token calculations.
+- Ensure failed transfers revert the entire settlement transaction.
+- Emit events for important project, milestone, funding, payment, dispute, resolution and cancellation actions.
+- Never request or store users' private keys or seed phrases.
+
+## 15. Known Limitations
+
+- The single resolver is a centralised point of trust.
+- Resolver inactivity can leave disputed funds locked unless the parties agree to mutual cancellation.
+- MVP1 has no administrative override for locked funds.
+- Testnet data and deployments may be reset.
+- CAPMAN test tokens have no real-money value.
+- MVP1 is not an audited production financial service.
+
+## 16. Pre-Deployment Checks
+
+Before contract deployment, confirm:
+
+- [ ] CAPMAN is deployed on Base Sepolia.
+- [ ] The correct CAPMAN contract address is recorded.
+- [ ] CAPMAN decimals are recorded.
+- [ ] CAPMAN does not have transfer fees, burn-on-transfer or rebasing behaviour.
+- [ ] Testers have a reliable way to obtain CAPMAN.
+- [ ] Any token owner, pause or blacklist powers are documented.
+- [ ] Treasury and resolver fee recipient addresses are configured.
+- [ ] Fee calculations and rounding are covered by tests.
+- [ ] Project completion and cancellation rules are covered by tests.
+- [ ] All milestone transitions and role restrictions are covered by tests.
+
+---
+
+**Document owner:** MilestoneX Project  
+**Version:** Draft 1.1  
+**Date:** 30 December 2026  
+**Reconciliation:** Aligned with Phase 1 Users, Journeys and Requirements Draft 1.1
