@@ -375,7 +375,7 @@ The table lists the MVP1 state-changing entry points, expected event evidence an
 | `cancelUnfunded` | Client or freelancer | Project not funded and not final; caller is a project participant | Independently cancels unfunded project and its milestones | `ProjectCancelled` | Either participant succeeds; unrelated caller fails; funded/final project fails; all milestones become Cancelled; no token transfer or resolver counter change |
 | `reassignResolver` | Administrator | Project unfunded; replacement approved, active, below capacity and distinct from participants | Changes provisional resolver, returns project to Created and clears freelancer acceptance | `ResolverReassigned` | Unauthorized caller fails; invalid/inactive/full/conflicting resolver fails; funded project cannot be reassigned; prior acceptance cleared; event emitted |
 | `fundProject` | Client | Accepted; exact full budget; correct token; resolver active, distinct and below capacity | Transfers exact budget, marks project funded, locks resolver and increments resolver capacity once | `ProjectFunded` | Exact funding succeeds; partial/excess/wrong token/inactive resolver/full capacity fail; failed or fee-on-transfer token reverts all state/counter changes; duplicate funding fails; exact event values; count increments once |
-| `submitMilestone` | Freelancer | Funded project; milestone Pending or RevisionRequested; valid submissionHash | Records submission hash and timestamp; description and evidence remain off-chain | `MilestoneSubmitted` | Correct freelancer succeeds; wrong caller/state fails; zero/invalid hash fails; deadline rule is tested once decided; duplicate submission fails |
+| `submitMilestone` | Freelancer | Funded project; milestone Pending or RevisionRequested; valid submissionHash; if Pending after deadline, no dispute has been opened | Records submission hash and timestamp; description and evidence remain off-chain | `MilestoneSubmitted` | Correct freelancer succeeds; wrong caller/state fails; zero/invalid hash fails; late Pending submission succeeds before dispute and is marked late from the on-chain timestamp; dispute-first race blocks submission; submission-first race moves milestone to Submitted; duplicate submission fails |
 | `requestRevision` | Client | Milestone Submitted; fewer than two rounds used | Records revision request and increments revision count | `RevisionRequested` | Correct client succeeds; wrong caller/state fails; maximum two rounds enforced; event count and state match |
 | `approveAndPay` | Client | Funded project; milestone Submitted; sufficient escrow | Pays freelancer net award and treasury fee; marks milestone Paid | `MilestonePaid` | Correct client succeeds; wrong caller/state fails; 2% fee and rounding boundaries; exact recipients/amounts; transfer failure rolls back all transfers and state; duplicate payment fails; event matches transfers |
 | `openDispute` | Eligible client or freelancer under Product Rules | Milestone and caller meet the applicable dispute trigger | Marks milestone Disputed and starts evidence window | `DisputeOpened` | Each allowed role/state/time condition; forbidden role and early boundary fail; duplicate dispute fails; evidence deadline and event timestamp correct |
@@ -433,7 +433,6 @@ Section 6 is the single source of truth for technology-choice status. The follow
 5. Frontend/API hosting, database hosting, secrets management, monitoring and deployment workflow.
 6. Contract-to-frontend ABI and generated-type workflow.
 7. CAPMAN Base Sepolia address, decimals, transfer behaviour and privileged token controls.
-8. CAPMAN address, decimals, transfer behaviour and privileged token controls on Base Sepolia.
 
 The following decisions are approved and must be implemented consistently:
 - Late submission is allowed while a funded milestone remains Pending and no dispute has been opened; on-chain transaction order resolves a submission/dispute race. Submissions after the milestone deadline are marked late.
@@ -456,4 +455,4 @@ Do not treat proposed technologies or safeguards as approved until the relevant 
 **Document owner:** MilestoneX Project  
 **Version:** Draft 0.2  
 **Date:** 30 December 2026  
-**Reconciliation:** Architecture draft expanded against Product Rules Draft 1.3 and Phase 1 Requirements Draft 1.3. Remaining open decisions are listed in Section 13.
+**Reconciliation:** Architecture draft expanded against Product Rules Draft 1.4 and Phase 1 Requirements Draft 1.4. Remaining open infrastructure and CAPMAN verification items are listed in Section 13.
