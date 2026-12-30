@@ -368,8 +368,8 @@ Phase 1 is complete only when the following conditions are satisfied:
     • ☑ Payment, fee, resolver, rejection and cancellation requirements reconciled with Product Rules Draft 1.3.
     • ☐ At least two or three potential users interviewed and research findings updated.
     • ☑ Every P0 workflow has a defined success path, failure path and authorization rule.
-    • ☐ No unresolved contradictions remain between this document and Product Rules Draft 1.3.
-Phase 1 completion decision: Pending user interviews and journey-diagram review. Reconciliation and P0 workflow definition are complete; contradiction review remains open until resolver immutability wording is aligned.
+    • ☑ No unresolved contradictions remain between this document and Product Rules Draft 1.3.
+Phase 1 completion decision: Pending user interviews and journey-diagram review. Reconciliation, contradiction review and P0 workflow definition are complete.
 
 Document owner: MilestoneX Project
 Status: Draft 1.3 — Under review
