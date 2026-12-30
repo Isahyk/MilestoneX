@@ -433,10 +433,13 @@ Section 6 is the single source of truth for technology-choice status. The follow
 5. Frontend/API hosting, database hosting, secrets management, monitoring and deployment workflow.
 6. Contract-to-frontend ABI and generated-type workflow.
 7. Final approval of a single escrow contract, terms hash format, expected-resolver acceptance check and per-milestone cancellation version counters.
-8. Whether milestone submissions remain allowed after their deadline until a dispute is opened.
-9. Whether milestone deadlines must be on or before the project deadline.
-10. Administrator/deployer key custody, operational separation, access recovery and whether a multisignature arrangement is appropriate.
-11. CAPMAN address, decimals, transfer behaviour and privileged token controls on Base Sepolia.
+8. CAPMAN address, decimals, transfer behaviour and privileged token controls on Base Sepolia.
+
+The following decisions are approved and must be implemented consistently:
+- Late submission is allowed while a funded milestone remains Pending and no dispute has been opened; on-chain transaction order resolves a submission/dispute race. Submissions after the milestone deadline are marked late.
+- Every milestone deadline must be on or before the project deadline. The project deadline is a schedule boundary only; late handling is milestone-specific.
+- Privileged administration uses a Safe 2-of-3 multisig with three independent signers. The deployer must have no residual privileged role, and the backend must not custody administrator keys.
+- The escrow contract is non-upgradeable and has no pause, emergency withdrawal, configured-CAPMAN rescue or dispute override. Use least-privilege access control, SafeERC20, ReentrancyGuard where appropriate, checks-effects-interactions, exact funding receipt checks, atomic settlement, bounded loops, comprehensive events and unit/fuzz/invariant testing.
 
 Do not treat proposed technologies or safeguards as approved until the relevant decision is explicitly recorded in the decision log. The deployment diagram in Section 9.10 is logical and does not select hosting or infrastructure vendors.
 
