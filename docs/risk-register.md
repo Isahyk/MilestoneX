@@ -1,24 +1,34 @@
 # MilestoneX – Risk Register
 
-This document tracks potential risks that could affect the security, reliability and successful delivery of MilestoneX MVP1.
+This document tracks risks that could affect the security, reliability, privacy and successful delivery of MilestoneX MVP1.
+
+Risk status describes whether the risk has been fully addressed, not whether the mitigation has merely been planned. Risks remain Open until the mitigation is implemented and verified.
 
 | ID | Risk | Impact | Mitigation | Status |
 |---|---|---|---|---|
-| R-001 | Smart contract vulnerabilities | Loss or permanent locking of escrow funds | Apply security best practices, comprehensive testing and independent security review before mainnet | Open |
-| R-002 | CAPMAN token incompatibility | Failed or incorrect payments | Verify ERC-20 compliance, decimals and transfer behaviour before integration | Open |
-| R-003 | Resolver unavailability | Disputed funds may remain locked | Clearly disclose resolver limitations and support mutual settlement | Open |
-| R-004 | Incorrect fee calculations | Incorrect distribution of funds | Implement precise fee calculations and automated tests | Open |
-| R-005 | Reentrancy attacks | Unauthorised fund withdrawals | Apply reentrancy protection and checks-effects-interactions | Open |
-| R-006 | Wallet connection failures | Users cannot interact with the platform | Test wallet connection, network detection and transaction handling | Open |
-| R-007 | Backend or storage failure | Evidence or application data may become unavailable | Use reliable storage, backups and input validation | Open |
-| R-008 | Incorrect access control | Unauthorised project actions | Enforce permissions and state transitions inside smart contracts | Open |
-| R-009 | Network congestion or transaction failure | Delayed project operations | Handle failed and pending transactions properly in the frontend | Open |
-| R-010 | Evidence availability or privacy issues | Disputes may lack reliable evidence or expose sensitive information | Store evidence off-chain, validate access and avoid putting personal data on-chain | Open |
+| R-001 | Smart contract vulnerabilities | Loss or permanent locking of escrow funds | Use established Solidity security practices, checks-effects-interactions, reentrancy protection, comprehensive tests and independent security review before any production deployment | Open |
+| R-002 | CAPMAN token incompatibility or unusual token behaviour | Failed, incomplete or incorrect payments | Verify the Base Sepolia token address, decimals, ERC-20 transfer behaviour and whether the token has transfer fees, rebasing, pause, blacklist or owner controls before integration | Open |
+| R-003 | Resolver unavailability or lost resolver key | Disputed funds may remain locked | Disclose the single-resolver limitation; verify resolver availability and key security; allow the parties to use the agreed mutual cancellation process where applicable | Open |
+| R-004 | Incorrect fee calculations or rounding | Incorrect distribution of funds | Implement fee calculations using CAPMAN's smallest unit, round down consistently and test boundary cases, zero awards and maximum awards | Open |
+| R-005 | Reentrancy or unsafe token interactions | Unauthorised or repeated fund movement | Apply reentrancy protection, checks-effects-interactions and safe token-transfer handling; test malicious or non-standard token behaviour where practical | Open |
+| R-006 | Wallet connection or network failures | Users cannot interact with the platform or may submit transactions on the wrong network | Validate wallet connection and chain ID; clearly display Base Sepolia; handle rejected, pending and failed transactions | Open |
+| R-007 | Backend, database or storage failure | Evidence or application data may become unavailable | Select reliable infrastructure, implement backups and recovery procedures, validate inputs and avoid making off-chain storage the authority for financial state | Open |
+| R-008 | Incorrect access control or state transitions | Unauthorised project actions or invalid settlement | Enforce roles, caller permissions and milestone/project state transitions inside the smart contract; test unauthorized callers and invalid transitions | Open |
+| R-009 | Network congestion, RPC outage or transaction failure | Delayed project operations or misleading transaction status | Handle pending, reverted and dropped transactions; use reliable RPC infrastructure and show success only after confirmation | Open |
+| R-010 | Evidence availability, integrity or privacy issues | Disputes may lack reliable evidence or expose sensitive information | Keep evidence off-chain; validate access; store only necessary references or hashes on-chain; explain that public IPFS links may be accessible to others | Open |
+| R-011 | Single resolver creates a central point of trust | Biased, mistaken or unavailable resolution may affect users and lock funds | Disclose the limitation before users agree; restrict the resolver to the assigned project; require a recorded reason and preserve evidence for review | Open |
+| R-012 | Compromised treasury, resolver or participant wallet | Funds may be sent to an unintended or attacker-controlled address | Validate addresses at project creation, make configured fee recipients immutable, encourage wallet security practices and verify recipient details before signing | Open |
+| R-013 | Full upfront funding creates a high initial commitment | Clients may be unwilling or unable to fund the entire project before work begins | Clearly disclose the full-funding requirement before project creation and acceptance; explain that partial funding is not supported in MVP1 | Open |
+| R-014 | Authentication nonce replay or session compromise | An attacker may impersonate a wallet holder in off-chain features | Use cryptographically secure, single-use, expiring nonces; verify signatures server-side; protect sessions and never request private keys or seed phrases | Open |
+| R-015 | Event indexing delay, duplication or reorganisation | Project history or notifications may be stale or duplicated | Treat confirmed on-chain state as authoritative; make event processing idempotent, support replay and show indexing delays clearly | Open |
+| R-016 | Cancellation or dispute edge cases are implemented incorrectly | Funds may be allocated incorrectly or become stuck | Test proposal expiry, withdrawal, rejection, invalidation, evidence-window boundaries, zero awards and atomic settlement failures | Open |
+| R-017 | Testnet assumptions are mistaken for production readiness | Users may assume the application or token is safe for real funds | Label MVP1 as Base Sepolia testnet-only, state that CAPMAN has no real-money value and do not enable mainnet use without a separate security and launch review | Open |
 
 ## Risk Management Rules
 
-1. Risks must be reviewed throughout development.
-2. New risks must be added when discovered.
-3. Critical security risks must be resolved before mainnet consideration.
+1. Review the risk register at each major development milestone and whenever a new risk is discovered.
+2. Keep each risk Open until its mitigation has been implemented and verified; planning alone does not close a risk.
+3. Resolve critical security issues before any production deployment.
 4. Testnet success does not guarantee production security.
-5. Risk status must be updated as mitigation work progresses.
+5. Do not treat MVP1 as audited or suitable for real funds.
+6. Record material changes to risk status and the evidence supporting closure.
