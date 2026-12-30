@@ -1,7 +1,7 @@
 # MilestoneX MVP1 — System Architecture
 
 **Phase 2 · Draft 0.2 · 30 December 2026**  
-**Status:** Revised architecture draft — roadmap diagrams, function-level events/tests and trust boundaries expanded; implementation choices remain pending.
+**Status:** Revised architecture draft — roadmap diagrams, function-level events/tests and trust boundaries expanded; approved technology choices recorded.
 
 ## 1. Architecture Goals
 
@@ -87,7 +87,7 @@ The database and indexer may make this information easier to search and display,
 | Smart contract framework | Foundry | Approved |
 | Blockchain network | Base Sepolia | Approved |
 | Payment token | Existing CAPMAN ERC-20 test token | Approved; deployment details require verification |
-| Wallet integration library | wagmi + viem | Proposed; pending approval |
+| Wallet integration library | wagmi + viem | Approved |
 | Backend implementation | To be decided | Pending |
 | Database | PostgreSQL proposed | Pending |
 | Evidence storage | Private object storage proposed | Pending |
@@ -152,7 +152,7 @@ flowchart TB
     end
     WEB <--> WALLET
     WEB -->|HTTPS| API
-    WEB -->|wagmi + viem proposed| ESC
+    WEB -->|wagmi + viem| ESC
     WEB -->|approve| TOKEN
     API --> DB
     API --> STORE
@@ -413,18 +413,17 @@ The table lists the MVP1 state-changing entry points, expected event evidence an
 
 Section 6 is the single source of truth for technology-choice status. The following implementation decisions remain open and must be resolved before the relevant implementation work begins:
 
-1. Wallet connection and transaction library selection (wagmi + viem remains proposed).
-2. Backend responsibilities, signed-nonce challenge format, session lifetime and authentication design.
-3. Database schema and ownership of off-chain records.
-4. Evidence storage provider, access model, upload limits and retention.
-5. Event indexing architecture, confirmation depth, idempotency strategy and reorganisation recovery.
-6. Frontend/API hosting, database hosting, secrets management, monitoring and deployment workflow.
-7. Contract-to-frontend ABI and generated-type workflow.
-8. Final approval of a single escrow contract, terms hash format, expected-resolver acceptance check and per-milestone cancellation version counters.
-10. Whether milestone submissions remain allowed after their deadline until a dispute is opened.
-11. Whether milestone deadlines must be on or before the project deadline.
-12. Administrator/deployer key custody, operational separation, access recovery and whether a multisignature arrangement is appropriate.
-13. CAPMAN address, decimals, transfer behaviour and privileged token controls on Base Sepolia.
+1. Backend responsibilities, signed-nonce challenge format, session lifetime and authentication design.
+2. Database schema and ownership of off-chain records.
+3. Evidence storage provider, access model, upload limits and retention.
+4. Event indexing architecture, confirmation depth, idempotency strategy and reorganisation recovery.
+5. Frontend/API hosting, database hosting, secrets management, monitoring and deployment workflow.
+6. Contract-to-frontend ABI and generated-type workflow.
+7. Final approval of a single escrow contract, terms hash format, expected-resolver acceptance check and per-milestone cancellation version counters.
+8. Whether milestone submissions remain allowed after their deadline until a dispute is opened.
+9. Whether milestone deadlines must be on or before the project deadline.
+10. Administrator/deployer key custody, operational separation, access recovery and whether a multisignature arrangement is appropriate.
+11. CAPMAN address, decimals, transfer behaviour and privileged token controls on Base Sepolia.
 
 Do not treat proposed technologies or safeguards as approved until the relevant decision is explicitly recorded in the decision log. The deployment diagram in Section 9.10 is logical and does not select hosting or infrastructure vendors.
 
