@@ -1,7 +1,7 @@
 # MilestoneX MVP1 Product Rules
 
 **Step 0.2 · Draft 1.2 · 30 December 2026**  
-**Status:** Updated and reconciled with Phase 1 Requirements Draft 1.1
+**Status:** Updated; resolver assignment and Phase 1 requirements reconciliation in progress
 
 ## 1. Scope
 
@@ -39,18 +39,18 @@ No administrator may arbitrarily withdraw or move escrow funds. MVP1 has no paus
 
 ## 3. Project Creation and Acceptance
 
-1. The client creates the project on-chain and specifies the freelancer and resolver addresses.
+1. The client creates the project on-chain and specifies the freelancer address. The contract obtains the resolver and treasury addresses from platform-controlled configuration; the client cannot choose or override either address.
 2. Each project must have a title, description, project deadline and between 1 and 10 milestones.
 3. Each milestone must have a title, deliverable, acceptance criteria, amount and deadline.
 4. Every milestone amount must be greater than zero.
 5. The project budget must equal the sum of all milestone amounts.
 6. Deadlines must be valid future timestamps when the project is created.
 7. Client, freelancer and resolver addresses must be different.
-8. The project records the CAPMAN token, platform fee rate, resolver fee rate and applicable fee recipient addresses.
+8. At creation, the project copies the configured CAPMAN token address, resolver address, treasury address, platform fee rate and resolver fee rate into its immutable project terms.
 9. The freelancer must accept or reject the project on-chain.
 10. The client cannot fund the project until the freelancer accepts.
 
-The resolver and applicable fees must be visible to both parties before the freelancer accepts.
+The assigned resolver and applicable fees must be visible to both parties before the freelancer accepts. The resolver must be different from the client and freelancer. A resolver may be assigned to no more than 10 projects at a time; project creation must fail if the configured resolver has reached this capacity.
 
 Project terms, fee rates, token address and fee recipient addresses are immutable after creation.
 
@@ -121,13 +121,13 @@ A missed deadline does not automatically change a milestone's state.
 
 1. A dispute applies to one milestone only.
 2. Other eligible milestones continue normally.
-3. Either party may dispute a Submitted or Revision Requested milestone, subject to the inactivity rules.
-4. A Pending milestone may be disputed by the client only after the eligibility period in Section 7.
-5. Both parties have three days from dispute opening to submit evidence.
-6. Evidence may include deliverables, revision history, communication records and proof of missed deadlines.
-7. The resolver may decide only after the evidence window closes.
-8. The resolver must record a reason for the decision.
-9. The resolver's decision is final within MVP1.
+3. The client may dispute a Submitted or Revision Requested milestone when they believe the agreed requirements have not been met.\n4. The freelancer may dispute a Submitted milestone that remains unreviewed only after 10 days have passed since submission. The freelancer cannot open this inactivity-based dispute earlier.\n5. Either party may dispute a Revision Requested milestone.
+6. A Pending milestone may be disputed by the client only after the eligibility period in Section 7.
+7. Both parties have three days from dispute opening to submit evidence.
+8. Evidence may include deliverables, revision history, communication records and proof of missed deadlines.
+9. The resolver may decide only after the evidence window closes.
+10. The resolver must record a reason for the decision.
+11. The resolver's decision is final within MVP1.
 
 ### 8.1 Dispute allocation
 
@@ -166,7 +166,7 @@ If the resolver is unavailable, disputed funds remain locked until the resolver 
 
 ### 9.1 Before funding
 
-Either the client or freelancer may cancel an unfunded project independently.
+Either the client or freelancer may cancel an unfunded project independently. If the freelancer rejects the project invitation, the project immediately enters the permanent Cancelled state.
 
 - The project becomes permanently Cancelled.
 - No escrow funds are transferred because the project has not been funded.
