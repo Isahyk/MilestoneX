@@ -1,7 +1,7 @@
 # MilestoneX MVP1 — System Architecture
 
-**Phase 2 · Draft 0.1 · 30 December 2026**  
-**Status:** Initial architecture draft — frontend framework approved; remaining implementation choices pending.
+**Phase 2 · Draft 0.2 · 30 December 2026**  
+**Status:** Revised architecture draft — roadmap diagrams, function-level events/tests and trust boundaries expanded; implementation choices remain pending.
 
 ## 1. Architecture Goals
 
@@ -33,6 +33,9 @@
 4. **Evidence storage:** Apply access controls to private evidence. Do not put personal or confidential information directly on-chain.
 5. **Smart contracts:** Enforce roles, project and milestone states, funding conditions, resolver eligibility and capacity, fee calculations, and settlement rules.
 6. **External token and RPC services:** Verify the configured CAPMAN address and handle failed, delayed or inconsistent RPC responses safely.
+7. **Administrator authority:** Restrict administrators to resolver-registry management, permitted pre-funding reassignment and treasury configuration for new projects. Admin functions must not withdraw, redirect, pause or override escrow settlement. Enforce role checks on-chain and emit auditable events. Administrator key custody and recovery remain open decisions.
+8. **Wallet identity and signed nonces:** Treat a connected wallet address as unverified until the backend validates a domain-bound, expiring, single-use signed nonce. Bind the challenge to the intended domain, wallet address, chain/application context and expiry; consume the nonce atomically after successful verification. A backend session must never substitute for contract-level wallet authorization.
+9. **Event indexing and chain reorganisations:** Treat indexed data as a replayable read model. Process canonical confirmed logs idempotently using a unique key such as chain ID, transaction hash and log index; track block hashes and confirmation status. If a reorganisation removes a processed block, roll back or mark its derived records non-canonical and replay the replacement canonical chain. Never trigger irreversible off-chain actions from unconfirmed logs.
 
 ## 4. Financial Source of Truth
 
@@ -101,24 +104,11 @@ The database and indexer may make this information easier to search and display,
 - No automatic payment or refund caused by inactivity.
 - No administrative function that can arbitrarily withdraw or redirect escrow funds.
 
-## 8. Open Architecture Decisions
+## 8. Implementation Decision Reference
 
-The following must be resolved before implementation:
-
-1. Wallet connection and transaction library selection.
-2. Backend responsibilities and authentication design.
-3. Database schema and ownership of off-chain records.
-4. Evidence storage provider, access model and retention.
-5. Blockchain event indexing and confirmation strategy.
-6. Hosting, secrets management, monitoring and deployment.
-7. Contract-to-frontend interface and generated ABI/type workflow.
+The consolidated list of pending implementation and architecture decisions is maintained in Section 13. Section 6 is the single source for technology-choice status.
 
 ---
-
-**Document owner:** MilestoneX Project  
-**Version:** Draft 0.1  
-**Date:** 30 December 2026
-
 
 ## 9. Architecture Diagrams
 
@@ -229,6 +219,120 @@ sequenceDiagram
 
 The contract must revert atomically if the token transfer or exact-receipt check fails. The sequence follows checks-effects-interactions; a revert also rolls back the earlier state and counter effects.
 
+
+### 9.6 Submit work sequence
+
+```mermaid
+sequenceDiagram
+    actor F as Freelancer
+    participant WEB as Web app
+    participant API as Backend API
+    participant STORE as Private storage
+    participant W as Wallet
+    participant E as Escrow contract
+    F->>WEB: Prepare work description and evidence
+    WEB->>API: Request upload authorization
+    API->>API: Verify signed session and project access
+    API-->>WEB: Upload authorization
+    WEB->>STORE: Upload evidence
+    STORE-->>WEB: Evidence reference
+    WEB->>W: Request submitMilestone(projectId, milestoneId, description, evidenceRef)
+    W->>E: Signed transaction
+    E->>E: Check freelancer, funded project and milestone state
+    E->>E: Record submission and timestamp
+    E-->>WEB: MilestoneSubmitted event
+    WEB-->>F: Show submitted after confirmation
+```
+
+Evidence upload is an off-chain operation. The contract submission transaction records the required description/reference; a failed or reverted transaction must not show the milestone as submitted.
+
+### 9.7 Release payment sequence
+
+```mermaid
+sequenceDiagram
+    actor C as Client
+    participant WEB as Web app
+    participant W as Wallet
+    participant E as Escrow contract
+    participant T as CAPMAN
+    C->>WEB: Review submitted milestone and allocation
+    WEB-->>C: Show gross award, 2% fee and net payment
+    C->>W: Approve milestone payment
+    W->>E: approveAndPay(projectId, milestoneId)
+    E->>E: Check client, Submitted state and escrow accounting
+    E->>E: Calculate platform fee and net payment
+    E->>T: Transfer freelancer net amount
+    E->>T: Transfer platform fee to treasury
+    E->>E: Mark milestone Paid and update project completion
+    E-->>WEB: MilestonePaid event
+    WEB-->>C: Show payment after confirmation
+```
+
+The contract operation is atomic. State/accounting effects must follow checks-effects-interactions; if either transfer fails, the complete transaction reverts and the milestone remains Submitted.
+
+### 9.8 Resolve dispute sequence
+
+```mermaid
+sequenceDiagram
+    actor R as Assigned resolver
+    participant WEB as Resolver interface
+    participant W as Wallet
+    participant E as Escrow contract
+    participant T as CAPMAN
+    R->>WEB: Review evidence and choose gross award
+    WEB-->>R: Show 1% resolver fee, 2% platform fee and allocations
+    R->>W: Confirm resolution
+    W->>E: resolveDispute(projectId, milestoneId, grossAward, reason)
+    E->>E: Check assigned resolver, Disputed state and closed evidence window
+    E->>E: Validate award and calculate all allocations
+    E->>T: Transfer resolver fee
+    E->>T: Transfer freelancer net award
+    E->>T: Transfer platform fee
+    E->>T: Transfer client refund
+    E->>E: Mark milestone Resolved and update project completion
+    E-->>WEB: DisputeResolved event
+    WEB-->>R: Show resolution after confirmation
+```
+
+The resolver fee is 1% of the full disputed milestone amount and is deducted before allocation. The platform fee is 2% of the freelancer gross award. All transfers and state changes must succeed or revert atomically.
+
+### 9.9 Dispute lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> EligibleState: Pending / Submitted / RevisionRequested
+    EligibleState --> Disputed: eligible party opens dispute
+    Disputed --> EvidenceWindow: record dispute and start 3-day window
+    EvidenceWindow --> AwaitingDecision: evidence window closes
+    AwaitingDecision --> Resolved: assigned resolver decides
+    Disputed --> Cancelled: accepted mutual cancellation
+    Resolved --> [*]
+    Cancelled --> [*]
+```
+
+The diagram describes the dispute overlay on an individual milestone. The underlying milestone enters Disputed when the dispute opens. The resolver cannot decide before the three-day evidence window closes. Inactivity and elapsed deadlines do not automatically release or refund funds.
+
+### 9.10 Deployment view
+
+```mermaid
+flowchart TB
+    DEV[Developer workstation] -->|push and pull request| GIT[Git repository]
+    GIT --> CI[CI checks: build, tests, static analysis]
+    CI -->|approved deployment workflow| DEPLOY[Deployment operator / wallet]
+    DEPLOY -->|deploy and configure| RPC[Base Sepolia RPC]
+    RPC --> ESC[MilestoneX escrow contract]
+    ESC <--> TOKEN[CAPMAN ERC-20]
+    USERS[Client, freelancer, resolver and admin browsers] --> HOST[Hosted Next.js frontend]
+    HOST -->|wallet-signed transactions and reads| RPC
+    HOST -->|HTTPS| API[Backend API]
+    API --> DB[(PostgreSQL)]
+    API --> STORE[(Private evidence storage)]
+    IDX[Event indexer / worker] -->|canonical confirmed logs| RPC
+    IDX --> DB
+```
+
+This is a logical deployment view, not a final vendor or hosting selection. Frontend/API hosting, database hosting, evidence provider, indexer runtime, CI provider, deployment-key custody and monitoring remain pending decisions. The administrator/deployer must not gain a path to withdraw or redirect escrow funds.
+
 ## 10. Data Ownership
 
 | Data | Authority | Application copy | Notes |
@@ -246,29 +350,37 @@ The contract must revert atomically if the token transfer or exact-receipt check
 
 ## 11. Contract Function Map
 
-| Function | Caller | Main preconditions | Main effect |
-|---|---|---|---|
-| `createProject` | Client | Valid terms, 1–10 positive milestones, eligible resolver | Creates project and provisional resolver assignment |
-| `acceptProject` | Freelancer | Project Created; expected resolver matches | Records acceptance |
-| `rejectProject` | Freelancer | Project Created | Permanently cancels unfunded project |
-| `reassignResolver` | Administrator | Unfunded project; new resolver eligible | Records reassignment, resets to Created and clears acceptance |
-| `fundProject` | Client | Accepted; exact budget; resolver active, distinct and below capacity | Funds project, locks resolver and increments capacity once |
-| `submitMilestone` | Freelancer | Funded; milestone Pending or RevisionRequested | Records submission |
-| `requestRevision` | Client | Submitted; fewer than two rounds used | Records revision request |
-| `approveAndPay` | Client | Funded; milestone Submitted | Pays freelancer and treasury; marks milestone Paid |
-| `openDispute` | Eligible participant | Dispute eligibility rules satisfied | Marks milestone Disputed |
-| `resolveDispute` | Locked resolver | Disputed; evidence window closed; award within permitted limit | Distributes funds and marks milestone Resolved |
-| `proposeCancellation` | Either participant | Funded; no active proposal; valid awards | Opens mutual cancellation proposal |
-| `acceptCancellation` | Other participant | Proposal active and not stale/expired | Settles unsettled milestones and marks them Cancelled |
-| `addResolver`, `suspendResolver` | Administrator | Valid resolver address | Updates resolver registry |
-| `setTreasury` | Administrator | Non-zero address | Changes treasury for new projects only |
+The table lists the MVP1 state-changing entry points, expected event evidence and minimum function-level tests. Event names are proposed interface names and should be finalised with the Solidity implementation. Read-only getters are omitted.
 
-All fund-moving functions must use reentrancy protection and safe token transfers. Apply checks-effects-interactions and ensure a failed transfer reverts the complete operation. The completion check decrements the resolver's funded-active count exactly once.
+| Function | Caller | Main preconditions | Main effect | Event | Minimum test plan |
+|---|---|---|---|---|---|
+| `createProject` | Client | Valid terms; 1–10 positive milestones; valid future deadlines; distinct participants; eligible resolver | Creates project and provisional resolver assignment | `ProjectCreated` | Valid creation; invalid milestone count/amount/deadline; budget mismatch; participant collision; no eligible resolver; event fields match stored state |
+| `acceptProject` | Freelancer | Project Created; caller is nominated freelancer; expected resolver matches current assignment | Records acceptance | `ProjectAccepted` | Correct freelancer succeeds; wrong caller fails; stale expected resolver fails; repeat acceptance fails |
+| `rejectProject` | Freelancer | Project Created; caller is nominated freelancer | Permanently cancels unfunded project and all milestones | `ProjectRejected`, `ProjectCancelled` | Correct freelancer succeeds; wrong caller/state fails; all milestones become Cancelled; no token transfer or resolver counter change; cannot accept/fund afterwards |
+| `cancelUnfunded` | Client or freelancer | Project not funded and not final; caller is a project participant | Independently cancels unfunded project and its milestones | `ProjectCancelled` | Either participant succeeds; unrelated caller fails; funded/final project fails; all milestones become Cancelled; no token transfer or resolver counter change |
+| `reassignResolver` | Administrator | Project unfunded; replacement approved, active, below capacity and distinct from participants | Changes provisional resolver, returns project to Created and clears freelancer acceptance | `ResolverReassigned` | Unauthorized caller fails; invalid/inactive/full/conflicting resolver fails; funded project cannot be reassigned; prior acceptance cleared; event emitted |
+| `fundProject` | Client | Accepted; exact full budget; correct token; resolver active, distinct and below capacity | Transfers exact budget, marks project funded, locks resolver and increments resolver capacity once | `ProjectFunded` | Exact funding succeeds; partial/excess/wrong token/inactive resolver/full capacity fail; failed or fee-on-transfer token reverts all state/counter changes; duplicate funding fails; exact event values; count increments once |
+| `submitMilestone` | Freelancer | Funded project; milestone Pending or RevisionRequested; valid work description and evidence reference | Records submission and timestamp | `MilestoneSubmitted` | Correct freelancer succeeds; wrong caller/state fails; empty/invalid required data fails; deadline rule is tested once decided; duplicate submission fails |
+| `requestRevision` | Client | Milestone Submitted; fewer than two rounds used | Records revision request and increments revision count | `RevisionRequested` | Correct client succeeds; wrong caller/state fails; maximum two rounds enforced; event count and state match |
+| `approveAndPay` | Client | Funded project; milestone Submitted; sufficient escrow | Pays freelancer net award and treasury fee; marks milestone Paid | `MilestonePaid` | Correct client succeeds; wrong caller/state fails; 2% fee and rounding boundaries; exact recipients/amounts; transfer failure rolls back all transfers and state; duplicate payment fails; event matches transfers |
+| `openDispute` | Eligible client or freelancer under Product Rules | Milestone and caller meet the applicable dispute trigger | Marks milestone Disputed and starts evidence window | `DisputeOpened` | Each allowed role/state/time condition; forbidden role and early boundary fail; duplicate dispute fails; evidence deadline and event timestamp correct |
+| `resolveDispute` | Locked assigned resolver | Disputed; evidence window closed; award between zero and amount remaining after resolver fee | Pays resolver, freelancer, treasury and client; marks milestone Resolved | `DisputeResolved` | Only assigned resolver succeeds; before evidence close fails; award lower/upper boundaries; 1% resolver fee and 2% platform fee including zero award; rounding; all recipients/amounts; any transfer failure rolls back every transfer and state; duplicate resolution fails |
+| `proposeCancellation` | Client or freelancer | Funded active project; no active proposal; valid gross awards for all unsettled milestones | Opens proposal and records per-milestone allocations, expiry and versions | `CancellationProposed` | Either participant may propose; invalid awards/settled milestones/active proposal fail; proposal contents and seven-day expiry recorded |
+| `acceptCancellation` | Other participant | Active, unexpired and non-stale proposal; caller is not proposer | Atomically distributes agreed allocations and marks included unsettled milestones Cancelled | `CancellationAccepted`, `MilestoneCancelled`, `ProjectCompleted` when applicable | Only counterparty succeeds; expired/stale/proposer calls fail; 2% fee and no resolver fee; exact recipients/amounts; failed transfer reverts all changes; settled milestones unchanged; resolver count decremented once if project first becomes final |
+| `rejectCancellation` | Other participant | Active proposal; caller is counterparty | Closes proposal without distributions; project remains active | `CancellationRejected` | Only counterparty succeeds; proposer/unrelated caller fails; proposal closes; no token transfer or milestone changes; new proposal may subsequently be opened |
+| `withdrawCancellation` | Proposal creator | Active proposal; caller is proposer; proposal not accepted or expired | Closes proposal without distributions | `CancellationWithdrawn` | Proposer succeeds; counterparty/unrelated caller fails; inactive/expired proposal fails or is treated as already closed; no token transfer or milestone changes |
+| `addResolver` | Administrator | Valid non-zero address not already approved | Adds resolver to approved registry | `ResolverAdded` | Unauthorized/zero/duplicate address fails; registry state and event match |
+| `suspendResolver` | Administrator | Resolver exists and is currently active | Prevents resolver receiving new assignments | `ResolverSuspended` | Unauthorized/unknown/already suspended resolver fails; no reassignment of funded projects; no escrow movement; event emitted |
+| `setTreasury` | Administrator | Non-zero address | Sets treasury for projects created subsequently | `TreasuryUpdated` | Unauthorized/zero address fails; existing projects retain recorded treasury; new projects use new treasury; event emitted |
+
+**Fund-moving functions and required atomicity:** `fundProject`, `approveAndPay`, `resolveDispute` and `acceptCancellation` move CAPMAN. Their tests must assert both token balances and contract state before and after success and failure. A failure in any token transfer must revert the entire operation, including every earlier transfer, milestone/project state change and resolver-capacity update. Assert emitted event values against actual transfer amounts.
+
+**Resolver capacity accounting:** increment exactly once on successful funding; decrement exactly once when a funded project first becomes Completed or Cancelled. A project must not decrement once per milestone or on repeated final-state calls. Cover ordinary completion, dispute resolution that completes the project, mutual cancellation, and any final transition that can cancel a funded project.
 
 **Accounting invariant:** for each funded project, `budget = total distributed + sum of unsettled milestone amounts`. The contract balance must cover the sum of unsettled milestone amounts across all funded projects. Unsolicited token transfers may create surplus but must not be attributed to a project.
 
-**Proposed safeguards:** have `acceptProject` include the expected resolver address to prevent an unnoticed reassignment race. Consider per-milestone version counters for cancellation proposals; only changes to milestones covered by a proposal should invalidate it.
-
+**Proposed safeguards:** have `acceptProject` include the expected resolver address to prevent an unnoticed reassignment race. Use per-milestone version counters for cancellation proposals so a change to an unrelated milestone does not invalidate the proposal; acceptance must verify that every affected milestone still matches its recorded version and state.
+ 
 ## 12. Threat Model
 
 | Threat | Main control | Verification test | Risk register |
@@ -280,7 +392,10 @@ All fund-moving functions must use reentrancy protection and safe token transfer
 | Paused or blacklisted token | Verify CAPMAN controls; atomic revert | Failed-transfer tests | R-002 |
 | Resolver abuse or collusion | Approved registry, assigned resolver, bounded award and recorded reason | Wrong-resolver and award-boundary tests | R-011 |
 | Resolver capacity exceeded or inaccurate counter | Enforce the 10 funded-active-project cap on-chain; increment once at funding and decrement once at first terminal project state | Capacity boundary, failed funding and duplicate terminal-transition tests | R-018 |
-| Compromised administrator | No escrow access; restricted permissions and auditable events | Confirm admin cannot move or redirect funds | R-019 |
+| Compromised administrator | On-chain role checks; least privilege; no escrow access, pause, override or arbitrary transfer function; auditable events | Non-admin calls fail; admin cannot withdraw, redirect, pause or override escrow; only permitted registry/configuration actions succeed | R-019 |
+| Administrator scope escalation | Restrict each admin entry point to its documented operation; treasury changes affect new projects only; resolver reassignment is pre-funding only | Test every admin function against funded projects, existing project treasury snapshots and escrow balances | R-019 |
+| Wallet identity spoofing or nonce replay | Domain-bound, expiring, single-use signed nonce; verify recovered signer and consume nonce atomically | Wrong signer/domain/chain, expired nonce, reused nonce and concurrent replay tests | R-014 |
+| Indexer duplicate processing or chain reorganisation | Idempotent event key, canonical block-hash tracking, confirmation policy and rollback/replay | Replay same log; process replacement block after reorg; verify no duplicate notification/payment record and correct canonical read model | R-015 |
 | Signature replay/session compromise | Domain-bound, expiring, single-use nonce | Reuse, expiry and wrong-domain tests | R-014 |
 | False transaction success | Wait for receipt and expected event | Reverted, dropped and replaced transaction tests | R-009 |
 | Duplicate or reorganised events | Idempotent event keys and block-hash tracking | Replay and reorganisation tests | R-015 |
@@ -292,39 +407,37 @@ All fund-moving functions must use reentrancy protection and safe token transfer
 
 **Known resolver limitation:** an unavailable or compromised resolver key can leave disputed funds locked. Current product rules imply suspension prevents new assignments but does not silently change existing funded assignments. Confirm whether a suspended resolver may still resolve existing disputes; if not, define a safe recovery process before implementation.
 
-## 13. Technology Status and Open Decisions
+## 13. Pending Architecture Decisions
 
-| Area | Current position | Status |
-|---|---|---|
-| Frontend | Next.js + TypeScript | Approved |
-| Smart contracts | Solidity + Foundry | Approved |
-| Network | Base Sepolia | Approved |
-| Payment token | Existing CAPMAN ERC-20 | Approved; address and behaviour require verification |
-| Wallet integration | wagmi + viem | Proposed |
-| Backend | Node.js API | Proposed |
-| Database | PostgreSQL | Proposed |
-| Evidence storage | Private object storage | Proposed |
-| Event indexing | Dedicated indexer or backend event worker | Pending |
-| Hosting and deployment | To be decided | Pending |
+Section 6 is the single source of truth for technology-choice status. The following implementation decisions remain open and must be resolved before the relevant implementation work begins:
 
-Before implementation, resolve:
-1. Wallet connection and transaction library.
-2. Backend responsibilities and authentication design.
+1. Wallet connection and transaction library selection (wagmi + viem remains proposed).
+2. Backend responsibilities, signed-nonce challenge format, session lifetime and authentication design.
 3. Database schema and ownership of off-chain records.
-4. Evidence storage provider, access model and retention.
-5. Event indexing and confirmation strategy, including reorganisation recovery.
-6. Hosting, secrets management, monitoring and deployment.
+4. Evidence storage provider, access model, upload limits and retention.
+5. Event indexing architecture, confirmation depth, idempotency strategy and reorganisation recovery.
+6. Frontend/API hosting, database hosting, secrets management, monitoring and deployment workflow.
 7. Contract-to-frontend ABI and generated-type workflow.
-8. Whether to approve the single escrow contract, terms hash, expected-resolver check and per-milestone version counters.
-9. Whether a suspended resolver may resolve disputes on already-funded projects, and the recovery path for a compromised key.
+8. Final approval of a single escrow contract, terms hash format, expected-resolver acceptance check and per-milestone cancellation version counters.
+9. Whether a suspended resolver may resolve disputes on already-funded projects. Product Rules currently state that suspension prevents new assignments and does not silently replace an existing funded resolver; if suspension blocks resolution, a safe recovery process is required.
 10. Whether milestone submissions remain allowed after their deadline until a dispute is opened.
 11. Whether milestone deadlines must be on or before the project deadline.
-12. Who holds the administrator key and how it is protected.
+12. Administrator/deployer key custody, operational separation, access recovery and whether a multisignature arrangement is appropriate.
+13. CAPMAN address, decimals, transfer behaviour and privileged token controls on Base Sepolia.
+
+Do not treat proposed technologies or safeguards as approved until the relevant decision is explicitly recorded in the decision log. The deployment diagram in Section 9.10 is logical and does not select hosting or infrastructure vendors.
 
 ## 14. Architecture Exit Gate
 
-- [ ] Architecture diagrams reviewed and approved.
+- [ ] System context, container, project/milestone state, funding, submit-work, release-payment, resolve-dispute, dispute-lifecycle and deployment diagrams reviewed and approved.
 - [ ] Data ownership matrix approved.
 - [ ] Threat model reviewed against the risk register.
-- [ ] Every fund-moving function has a caller, preconditions, state changes, event and test plan.
+- [ ] Every state-changing function has a caller, preconditions, state changes, event and test plan; each fund-moving function has atomic success/failure and balance assertions.
 - [ ] Open architecture decisions resolved and recorded.
+
+---
+
+**Document owner:** MilestoneX Project  
+**Version:** Draft 0.2  
+**Date:** 30 December 2026  
+**Reconciliation:** Architecture draft expanded against Product Rules Draft 1.3 and Phase 1 Requirements Draft 1.3. Remaining open decisions are listed in Section 13.
