@@ -279,6 +279,7 @@ All fund-moving functions must use reentrancy protection and safe token transfer
 | Wrong token or amount | Fixed token address and exact received-amount check | Wrong-token and fee-on-transfer mocks | R-002 |
 | Paused or blacklisted token | Verify CAPMAN controls; atomic revert | Failed-transfer tests | R-002 |
 | Resolver abuse or collusion | Approved registry, assigned resolver, bounded award and recorded reason | Wrong-resolver and award-boundary tests | R-011 |
+| Resolver capacity exceeded or inaccurate counter | Enforce the 10 funded-active-project cap on-chain; increment once at funding and decrement once at first terminal project state | Capacity boundary, failed funding and duplicate terminal-transition tests | R-018 |
 | Compromised administrator | No escrow access; restricted permissions and auditable events | Confirm admin cannot move or redirect funds | R-019 |
 | Signature replay/session compromise | Domain-bound, expiring, single-use nonce | Reuse, expiry and wrong-domain tests | R-014 |
 | False transaction success | Wait for receipt and expected event | Reverted, dropped and replaced transaction tests | R-009 |
