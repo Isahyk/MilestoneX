@@ -38,7 +38,7 @@ J6 — Get paid	Client approves milestone and payment is executed	Failed transfe
 J7 — Dispute	Participant opens dispute, parties submit evidence and resolver decides	Invalid dispute, missed evidence window or resolver unavailable
 J8 — Cancel	Cancel before funding or propose a mutual split after funding	Proposal rejected, expired, withdrawn or invalidated
 4.2 Client journey
-The client creates the project using the platform-configured resolver and treasury, commits the funds and authorizes milestone payments.
+The client creates the project using the platform-configured resolver and treasury, commits the funds and authorizes milestone payments. The client cannot select or override either configured address. The resolver and treasury addresses are copied into the project at creation and remain immutable.
 flowchart TD
     A[Visit MilestoneX] --> B[Connect wallet]
     B --> C[Switch to Base Sepolia]
@@ -74,7 +74,7 @@ flowchart TD
     J -->|Disputed| M[Participate in dispute]
     M --> N[Receive settlement if awarded]
 4.4 Dispute journey
-Either eligible participant can dispute a milestone. The resolver reviews the evidence and applies an outcome permitted by the contract.
+The client may dispute submitted work when dissatisfied. A freelancer disputing a Submitted milestone because it remains unreviewed must wait until 10 days after submission. The resolver reviews the evidence and applies an outcome permitted by the contract.
 flowchart TD
     A[Eligible participant opens dispute] --> B[Milestone becomes Disputed]
     B --> C[Three-day evidence window]
@@ -301,7 +301,7 @@ No unauthorized or duplicate transition may be allowed.
 6.3 Payment and fee requirements
     • All project payments use the configured CAPMAN token.
     • The platform fee is 2% of the freelancer's gross award.
-    • The resolver fee is 1% of the full disputed milestone amount. The resolver is assigned by platform-controlled contract configuration, not selected by the client.
+    • The resolver fee is 1% of the full disputed milestone amount. The resolver is assigned by platform-controlled contract configuration, not selected by the client. A resolver may be assigned to a maximum of 10 projects; whether this means active or lifetime assignments remains to be confirmed.
     • The resolver fee is deducted before the disputed amount is allocated.
     • The resolver fee does not apply to ordinary milestone approval or mutual cancellation.
     • Fee rates and recipient addresses are recorded for each project and are immutable after project creation.
@@ -358,7 +358,7 @@ Phase 1 is complete only when the following conditions are satisfied:
     • ☑ Features prioritized into P0, P1 and P2.
     • ☑ Main success and failure paths documented.
     • ☐ Journey diagrams reviewed and approved.
-    • ☐ Payment, fee and cancellation requirements reconciled with Product Rules Draft 1.1.
+    • ☐ Payment, fee and cancellation requirements reconciled with Product Rules Draft 1.2.
     • ☐ At least two or three potential users interviewed and research findings updated.
     • ☐ Every P0 workflow has a defined success path, failure path and authorization rule.
     • ☐ No unresolved contradictions remain between this document and the product rules.
