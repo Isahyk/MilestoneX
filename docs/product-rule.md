@@ -39,7 +39,7 @@ No administrator may arbitrarily withdraw or move escrow funds. MVP1 has no paus
 
 ## 3. Project Creation and Acceptance
 
-1. The client creates the project on-chain and specifies the freelancer address. The contract obtains the resolver and treasury addresses from platform-controlled configuration; the client cannot choose or override either address.
+1. The client creates the project on-chain and specifies the freelancer address. The contract selects an eligible resolver from the platform-controlled approved registry in rotation at project creation and obtains the treasury address from platform-controlled configuration; the client cannot choose or override either address.
 2. Each project must have a title, description, project deadline and between 1 and 10 milestones.
 3. Each milestone must have a title, deliverable, acceptance criteria, amount and deadline.
 4. Every milestone amount must be greater than zero.
@@ -50,11 +50,11 @@ No administrator may arbitrarily withdraw or move escrow funds. MVP1 has no paus
 9. The freelancer must accept or reject the project on-chain.
 10. The client cannot fund the project until the freelancer accepts.
 
-The platform maintains a registry of approved resolvers and may add or suspend resolver eligibility. MVP1 should begin with a target pool of three approved resolvers; this is an operational starting target, not a protocol-wide maximum. The platform assigns one eligible resolver to each project. The client cannot select, replace or override the resolver.
+The platform maintains a registry of approved resolvers and may add or suspend resolver eligibility. MVP1 should begin with a target pool of three approved resolvers; this is an operational starting target, not a protocol-wide maximum. The contract assigns one eligible resolver from the approved registry in rotation when the project is created. The client cannot select or override the resolver. An authorized platform administrator may reassign the resolver before funding.
 
 The assigned resolver and applicable fees must be visible to both parties before the freelancer accepts. The resolver must be different from the client and freelancer. Each resolver may have no more than 10 funded active projects at a time. An unfunded project does not consume resolver capacity. The resolver's funded-active count increases exactly once when the project is successfully funded and decreases exactly once when the funded project first becomes Completed or Cancelled. Rejected or otherwise cancelled unfunded projects do not affect the count. Duplicate state transitions must never cause a second decrement.
 
-The resolver assigned at project creation is provisional until funding. If that resolver becomes unavailable or reaches capacity before funding, only the platform may reassign the project to another approved eligible resolver. Any reassignment must be recorded on-chain, visible to both parties, and require the freelancer to confirm acceptance again. The resolver assignment becomes immutable once funding succeeds. Funding must revert if the assigned resolver is inactive, conflicts with a participant, or already has 10 funded active projects. The platform must not bypass the capacity check.
+The resolver assigned at project creation is provisional until funding. If that resolver becomes unavailable or reaches capacity before funding, only an authorized platform administrator may reassign the project to another approved eligible resolver. Any reassignment must be recorded on-chain and visible to both parties. Reassignment returns the project to Created and clears the freelancer's prior acceptance; the project cannot be funded until the freelancer accepts again. The resolver assignment becomes immutable once funding succeeds. Funding must revert if the assigned resolver is inactive, conflicts with a participant, or already has 10 funded active projects. The platform must not bypass the capacity check.
 
 All other project terms, fee rates, token address and treasury address are immutable after creation. The resolver address may change only under the pre-funding reassignment rule above.
 
@@ -243,7 +243,7 @@ Fee rules:
 2. The platform fee applies to ordinary milestone approval, dispute resolution and mutual cancellation.
 3. The resolver fee applies only to dispute resolution.
 4. The resolver fee is calculated before the disputed amount is allocated.
-5. Fee rates and recipient addresses are recorded for each project and are immutable after project creation.
+5. Fee rates, the treasury address and the CAPMAN token address are recorded for each project and are immutable after project creation. The resolver address is provisional at creation and locks when funding succeeds; before funding, it may be changed only through the platform-controlled reassignment process.
 6. All calculations use CAPMAN's smallest unit.
 7. Rounding is always down.
 8. Total distributions must not exceed the available milestone escrow balance.
