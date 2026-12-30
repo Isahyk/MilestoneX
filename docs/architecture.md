@@ -22,7 +22,7 @@
 | Backend services (Next.js Route Handlers) | Wallet-signature authentication, off-chain application operations and notification delivery | Must not override confirmed contract state |
 | Database | User profiles, application records, notification state and indexed references | Read model; not authoritative for funds |
 | Evidence storage (Cloudflare R2) | Stores off-chain evidence files in a private bucket; access is issued through short-lived authorised upload/download URLs | Off-chain content source; contract stores only required references or hashes |
-| Blockchain event indexer | Reads contract events and builds searchable project and transaction history | Derived data; must be replayable from chain events |
+| Blockchain event indexer (self-hosted Node.js worker using viem) | Polls Base Sepolia contract logs, waits for the configured confirmation threshold and updates PostgreSQL read models | Derived data; must be replayable from canonical chain events |
 | Base Sepolia RPC | Reads blockchain data and submits signed transactions | Blockchain access layer, not an independent source of truth |
 
 ## 3. Trust Boundaries
@@ -91,7 +91,7 @@ PostgreSQL stores application profiles, off-chain records and the indexer's sear
 | Backend implementation | Next.js Route Handlers (API routes) | Approved for MVP1 |
 | Database | PostgreSQL | Approved for MVP1; schema and hosting pending |
 | Evidence storage | Cloudflare R2 Standard with a private bucket | Approved for MVP1; account setup and access implementation pending |
-| Event indexing | Dedicated indexer or backend event worker to be decided | Pending |
+| Event indexing | Self-hosted Node.js worker using viem and PostgreSQL | Approved for MVP1; runtime hosting and confirmation threshold configuration pending |
 | Hosting and deployment | To be decided | Pending |
 
 ## 7. MVP1 Architecture Constraints
@@ -333,7 +333,16 @@ flowchart TB
     IDX --> DB
 ```
 
-This is a logical deployment view, not a final vendor or hosting selection. Frontend/API hosting, database hosting, evidence provider, indexer runtime, CI provider, deployment-key custody and monitoring remain pending decisions. The administrator/deployer must not gain a path to withdraw or redirect escrow funds.
+This is a logical deployment view, not a final vendor or hosting selection. Frontend/API hosting, database hosting, indexer runtime hosting, CI provider, deployment-key custody and monitoring remain pending decisions. The administrator/deployer must not gain a path to withdraw or redirect escrow funds.
+
+### 9.10 Event Indexing Operation
+- Run the indexer as a separate Node.js worker process, not inside a user-facing Next.js request.
+- Use viem to read MilestoneX contract logs from the Base Sepolia RPC and PostgreSQL to persist the indexing cursor, processed logs and derived read models.
+- Process only logs behind a configurable confirmation threshold. Do not send notifications or trigger other irreversible off-chain actions from unconfirmed logs.
+- Make processing idempotent with a unique key based on chain ID, transaction hash and log index. Persist the source block number and block hash.
+- Before advancing the cursor, verify canonical block hashes. On a detected reorganisation, mark affected derived records non-canonical, roll back affected projections and replay logs from the last known canonical checkpoint.
+- Keep the contract as the financial source of truth. The indexer must never initiate or authorise escrow transfers.
+- Start with a single worker instance for MVP1; use database locking or an advisory lock to prevent two instances from processing the same chain range concurrently.
 
 ## 10. Data Ownership
 
@@ -416,7 +425,7 @@ Section 6 is the single source of truth for technology-choice status. The follow
 1. Signed-nonce challenge format, session lifetime and authentication design. The Next.js Route Handlers implementation is approved; authentication details remain open.
 2. PostgreSQL schema and ownership of off-chain records.
 3. R2 account setup, upload/download authorisation implementation, upload limits and retention policy.
-4. Event indexing architecture, confirmation depth, idempotency strategy and reorganisation recovery.
+4. Indexer runtime hosting and operational monitoring; set and verify the Base Sepolia confirmation threshold before deployment.
 5. Frontend/API hosting, database hosting, secrets management, monitoring and deployment workflow.
 6. Contract-to-frontend ABI and generated-type workflow.
 7. Final approval of a single escrow contract, terms hash format, expected-resolver acceptance check and per-milestone cancellation version counters.
