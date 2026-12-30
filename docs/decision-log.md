@@ -29,7 +29,8 @@ This document records approved product and technical decisions for MilestoneX. D
 ### DEC-005: Dispute Resolution and Resolver Assignment
 - **Decision:** One authorised resolver is assigned to each project by platform-controlled contract configuration. The client cannot choose or override the resolver.
 - **Decision:** The resolver address is copied into each project at creation and remains immutable for that project.
-- **Capacity:** A resolver may have no more than 10 active projects assigned at a time. A project is active from creation until it first reaches Completed or Cancelled, including while awaiting freelancer acceptance or funding.\n- **Accounting:** Increase the resolver's active-project count once at project creation; decrease it once on the first transition to Completed or Cancelled. Prevent duplicate decrements. Project creation must revert when the resolver already has 10 active projects.
+- **Capacity:** A resolver may have no more than 10 active projects assigned at a time. A project is active from creation until it first reaches Completed or Cancelled, including while awaiting freelancer acceptance or funding.
+- **Accounting:** Increase the resolver's active-project count once at project creation; decrease it once on the first transition to Completed or Cancelled. Prevent duplicate decrements. Project creation must revert when the resolver already has 10 active projects.
 - **Reason:** Prevent client-controlled resolver selection and limit resolver workload.
 - **Status:** Approved.
 - **Constraint:** Only the resolver address recorded for that project may resolve its disputes. The resolver cannot withdraw funds independently or resolve unrelated milestones.
