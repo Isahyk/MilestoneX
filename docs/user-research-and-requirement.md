@@ -39,6 +39,7 @@ J7 — Dispute	Participant opens dispute, parties submit evidence and resolver d
 J8 — Cancel	Cancel before funding or propose a mutual split after funding	Proposal rejected, expired, withdrawn or invalidated
 4.2 Client journey
 The client creates the project using a platform-assigned resolver and the configured treasury, commits the funds and authorizes milestone payments. The client cannot select or override either address. The resolver assignment is provisional before funding and can be changed only by the platform under the documented reassignment rule; reassignment is recorded and requires the freelancer to accept again. The resolver assignment is locked when funding succeeds. The treasury address is copied into the project at creation and remains immutable.
+```mermaid
 flowchart TD
     A[Visit MilestoneX] --> B[Connect wallet]
     B --> C[Switch to Base Sepolia]
@@ -55,8 +56,10 @@ flowchart TD
     M --> K
     L -->|Yes| N[Approve and pay milestone]
     N --> O[Verify transaction]
+```
 4.3 Freelancer journey
 The freelancer reviews the project terms, accepts the invitation, completes the work and receives payment.
+```mermaid
 flowchart TD
     A[Receive project invitation] --> B[Review scope, milestones and fees]
     B --> C{Accept invitation?}
@@ -73,8 +76,10 @@ flowchart TD
     J -->|Approved| L[Verify payment receipt]
     J -->|Disputed| M[Participate in dispute]
     M --> N[Receive settlement if awarded]
+```
 4.4 Dispute journey
 The client may dispute submitted work when dissatisfied. A freelancer disputing a Submitted milestone because it remains unreviewed must wait until 10 days after submission. The resolver reviews the evidence and applies an outcome permitted by the contract.
+```mermaid
 flowchart TD
     A[Eligible participant opens dispute] --> B[Milestone becomes Disputed]
     B --> C[Three-day evidence window]
@@ -86,8 +91,10 @@ flowchart TD
     H --> I[Platform fee deducted from freelancer award]
     I --> J[Client and freelancer receive their allocations]
     J --> K[Milestone becomes Resolved]
+```
 4.5 Dispute Resolver journey
 The resolver acts only after the evidence window closes and can settle only the disputed milestone assigned to them.
+```mermaid
 flowchart TD
     A[Receive dispute notification] --> B[Wait for evidence window to close]
     B --> C[Review project terms and both parties' evidence]
@@ -99,6 +106,7 @@ flowchart TD
     G -->|Yes| I[Resolver fee and platform fee distributed]
     I --> J[Freelancer and client receive allocations]
     J --> K[Milestone becomes Resolved]
+```
 Journey rules:
     • A pending transaction must never be displayed as a confirmed success.
     • Resolver assignment is controlled by the platform from an approved resolver registry; the client cannot select or change it.
