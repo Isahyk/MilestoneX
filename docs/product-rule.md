@@ -50,6 +50,8 @@ No administrator may arbitrarily withdraw or move escrow funds. MVP1 has no paus
 9. The freelancer must accept or reject the project on-chain.
 10. The client cannot fund the project until the freelancer accepts.
 
+A suspended resolver receives no new assignments but can still resolve disputes on projects already funded and assigned to them.
+
 The platform maintains a registry of approved resolvers and may add or suspend resolver eligibility. MVP1 should begin with a target pool of three approved resolvers; this is an operational starting target, not a protocol-wide maximum. The contract assigns one eligible resolver from the approved registry in rotation when the project is created. The client cannot select or override the resolver. An authorized platform administrator may reassign the resolver before funding.
 
 The assigned resolver and applicable fees must be visible to both parties before the freelancer accepts. The resolver must be different from the client and freelancer. Each resolver may have no more than 10 funded active projects at a time. An unfunded project does not consume resolver capacity. The resolver's funded-active count increases exactly once when the project is successfully funded and decreases exactly once when the funded project first becomes Completed or Cancelled. Rejected or otherwise cancelled unfunded projects do not affect the count. Duplicate state transitions must never cause a second decrement.
