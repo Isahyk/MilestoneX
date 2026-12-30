@@ -125,7 +125,7 @@ Story: As a client, I want to define the project and milestones so that both par
     • Client, freelancer and assigned resolver addresses are different.
     • CAPMAN token address, fee rates, treasury address and provisional resolver assignment are recorded.
     • Platform fee is 2%; resolver fee is 1%.
-    • Treasury address, token address and fee rates are immutable after project creation; resolver assignment can be changed only by the platform before funding, with an on-chain record and renewed freelancer acceptance. It is immutable after funding.
+    • Treasury address, token address and fee rates are immutable after project creation. The resolver is assigned by the contract in rotation at creation and locks when funding succeeds; an authorized administrator may reassign it before funding only. Reassignment returns the project to Created, clears prior acceptance and requires the freelancer to accept again before funding.
       
     • Validation:
         ◦ Every milestone amount must be greater than zero.
@@ -133,9 +133,9 @@ Story: As a client, I want to define the project and milestones so that both par
         ◦ Deadlines must be valid future timestamps.
         ◦ Client, freelancer and resolver addresses must be different.
         ◦ The configured CAPMAN token, treasury and fee rates must be recorded for the project.
-        ◦ The platform assigns the resolver from its approved resolver registry; the client cannot choose or override the assignment.
+        ◦ The contract assigns an eligible resolver from the approved platform registry in rotation at project creation; the client cannot choose or override the assignment.
         ◦ The assigned resolver must differ from the client and freelancer.
-        ◦ The platform may reassign the resolver before funding only; reassignment must be recorded and the freelancer must accept the updated assignment again.
+        ◦ An authorized platform administrator may reassign the resolver before funding only; reassignment must be recorded on-chain, returns the project to Created and clears the freelancer's prior acceptance. The project cannot be funded until the freelancer accepts again.
         ◦ Once funded, the resolver assignment is immutable.
     • Failures: Missing information, invalid addresses, zero amounts, invalid deadlines or inconsistent budget.
     • Authorization: Only the creating wallet becomes the client.
@@ -308,10 +308,10 @@ No unauthorized or duplicate transition may be allowed.
 6.3 Payment and fee requirements
     • All project payments use the configured CAPMAN token.
     • The platform fee is 2% of the freelancer's gross award.
-    • The resolver fee is 1% of the full disputed milestone amount. The platform assigns each project a resolver from its approved resolver registry; the client cannot select or override the assignment. MVP1 targets an initial pool of three approved resolvers, with no hard-coded global maximum. Each resolver may have at most 10 funded active projects. Unfunded projects do not consume capacity. Increment the resolver's count exactly once on successful project funding and decrement exactly once when the funded project first becomes Completed or Cancelled. Funding must fail if the assigned resolver is inactive, conflicts with a project participant or already has 10 funded active projects. Before funding, only the platform may reassign a resolver; the reassignment must be recorded and freelancer acceptance renewed. The assignment is immutable after funding.
+    • The resolver fee is 1% of the full disputed milestone amount. The contract assigns each project an eligible resolver from the approved platform registry in rotation at creation; the client cannot select or override the assignment. MVP1 targets an initial pool of three approved resolvers, with no hard-coded global maximum. Each resolver may have at most 10 funded active projects. Unfunded projects do not consume capacity. Increment the resolver's count exactly once on successful project funding and decrement exactly once when the funded project first becomes Completed or Cancelled. Funding must fail if the assigned resolver is inactive, conflicts with a project participant or already has 10 funded active projects. Before funding, an authorized platform administrator may reassign a resolver; the reassignment must be recorded on-chain, returns the project to Created and clears prior acceptance. The project cannot be funded until the freelancer accepts again. The resolver locks at funding.
     • The resolver fee is deducted before the disputed amount is allocated.
     • The resolver fee does not apply to ordinary milestone approval or mutual cancellation.
-    • Fee rates and recipient addresses are recorded for each project and are immutable after project creation.
+    • Fee rates, treasury address and token address are recorded for each project and are immutable after project creation. The resolver address locks when funding succeeds; before funding it may change only through the controlled reassignment process.
     • All calculations use CAPMAN's smallest unit and must handle rounding consistently.
     • No settlement may distribute more than the milestone's available escrow balance.
 7. Non-Functional Requirements
@@ -368,8 +368,8 @@ Phase 1 is complete only when the following conditions are satisfied:
     • ☑ Payment, fee, resolver, rejection and cancellation requirements reconciled with Product Rules Draft 1.3.
     • ☐ At least two or three potential users interviewed and research findings updated.
     • ☑ Every P0 workflow has a defined success path, failure path and authorization rule.
-    • ☑ No unresolved contradictions remain between this document and Product Rules Draft 1.3.
-Phase 1 completion decision: Pending user interviews and journey-diagram review. Reconciliation, contradiction review and P0 workflow definition are complete.
+    • ☐ No unresolved contradictions remain between this document and Product Rules Draft 1.3.
+Phase 1 completion decision: Pending user interviews and journey-diagram review. Reconciliation and P0 workflow definition are complete; contradiction review remains open until resolver immutability wording is aligned.
 
 Document owner: MilestoneX Project
 Status: Draft 1.3 — Under review
