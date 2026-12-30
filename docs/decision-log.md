@@ -149,6 +149,32 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Reason:** Reuses viem and PostgreSQL already selected for the stack, avoids another vendor dependency and is sufficient for MVP1's expected event volume.
 - **Status:** Approved.
 
+### DEC-024: Late Milestone Submissions
+- **Decision:** A freelancer may submit a milestone after its deadline while the funded milestone remains Pending and no dispute has been opened. The submission records its on-chain timestamp and is visibly marked late when its timestamp is later than the milestone deadline.
+- **Race handling:** If the client opens an eligible deadline-based dispute first, the milestone becomes Disputed and submission is no longer permitted. If the freelancer's submission is confirmed first, the milestone becomes Submitted and the client may review or dispute it under the normal submitted-work rules. On-chain transaction order decides the race.
+- **Reason:** Avoid forfeiting payment solely because of lateness while preserving the client's right to dispute prolonged non-delivery and ensuring a deterministic on-chain outcome.
+- **Status:** Approved.
+
+### DEC-025: Project and Milestone Deadline Relationship
+- **Decision:** Every milestone deadline must be on or before the project deadline. Both must be future timestamps at project creation.
+- **Enforcement:** The project deadline is an overall schedule boundary and informational summary. It does not independently block submissions, open disputes or change project/milestone states. Late handling and remedies are milestone-specific.
+- **Reason:** Keep one coherent project schedule without introducing a second competing timeout or project-wide dispute mechanism.
+- **Status:** Approved.
+
+### DEC-026: Administrator Key Custody
+- **Decision:** Use a Safe 2-of-3 multisignature wallet on Base Sepolia for all privileged contract administration, including resolver approval, suspension and pre-funding reassignment.
+- **Custody requirements:** Three independent signers must control separate keys; no person may control two signer keys. Hardware wallets are preferred. Recovery backups must be stored separately and securely. The deployer EOA must not retain any privileged role after deployment, and the backend must never hold signer keys or submit privileged transactions autonomously.
+- **Recovery boundary:** Signer replacement or threshold changes must be approved through the Safe's existing threshold. There is no single-key recovery bypass or administrator override.
+- **Reason:** Prevent one compromised or unavailable administrator key from independently changing privileged configuration while keeping MVP1 operations manageable.
+- **Status:** Approved for MVP1 testnet.
+
+### DEC-027: Contract Security and Administrative Safeguards
+- **Decision:** Deploy a non-upgradeable escrow contract with no proxy, pause, emergency escrow withdrawal, configured-CAPMAN rescue, arbitrary transfer, delegatecall, self-destruct or dispute-outcome override functionality.
+- **Implementation safeguards:** Use least-privilege access control; assign privileged roles to the 2-of-3 Safe; use OpenZeppelin SafeERC20 and ReentrancyGuard where appropriate; follow checks-effects-interactions; verify exact funding receipt; validate all roles, states, addresses, amounts, deadlines and fee bounds; bound loops by the milestone limit; and make all settlement transfers atomic.
+- **Auditability:** Emit events for privileged role and resolver-registry changes, assignment/reassignment, submissions and all material state changes and settlements. Use unit, fuzz and invariant tests for authorization, state transitions, balance conservation, fee rounding, reentrancy and failure atomicity.
+- **Reason:** Keep escrow funds outside unilateral administrator control and reduce common smart-contract failure modes without introducing upgrade or emergency powers that could undermine user trust.
+- **Status:** Approved for MVP1 testnet; implementation and verification remain required before deployment.
+
 ## Future Decisions
 
 The following areas have not yet been finalised and must be documented when decisions are made:
@@ -157,5 +183,6 @@ The following areas have not yet been finalised and must be documented when deci
 - Indexer confirmation threshold.
 - Deployment and hosting infrastructure.
 - Final CAPMAN, treasury and resolver configuration values.
+- Safe signer identities and deployment-time role assignment.
 
 Do not treat an item in this future-decision list as approved until it has been explicitly decided and recorded.
