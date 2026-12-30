@@ -1,6 +1,6 @@
 # MilestoneX MVP1 Product Rules
 
-**Step 0.2 · Draft 1.1 · 30 December 2026**  
+**Step 0.2 · Draft 1.2 · 30 December 2026**  
 **Status:** Updated and reconciled with Phase 1 Requirements Draft 1.1
 
 ## 1. Scope
@@ -52,7 +52,7 @@ No administrator may arbitrarily withdraw or move escrow funds. MVP1 has no paus
 
 The resolver and applicable fees must be visible to both parties before the freelancer accepts.
 
-Project terms, fee rates, token address and fee recipient addresses cannot be changed after creation.
+Project terms, fee rates, token address and fee recipient addresses are immutable after creation.
 
 To change terms before funding, the project must be cancelled and recreated. Additional work requires a new project.
 
@@ -186,7 +186,9 @@ A funded project may end through mutual agreement.
 8. The proposal expires after seven days if it is not accepted.
 9. The proposal becomes invalid if an affected milestone changes state.
 10. Previously Paid or Resolved milestones are excluded.
-11. The accepted allocations are executed through the cancellation transaction.
+11. If the other participant rejects the proposal, the proposal is closed, no funds are distributed and the project remains active. The parties may continue the project or use the dispute process where applicable.
+12. The accepted allocations are executed atomically through the cancellation transaction. If any transfer fails, the entire transaction reverts and no milestone or project state is changed.
+13. After successful settlement, every previously unsettled milestone included in the proposal becomes Cancelled.
 
 For each unsettled milestone:
 
@@ -235,7 +237,7 @@ Fee rules:
 2. The platform fee applies to ordinary milestone approval, dispute resolution and mutual cancellation.
 3. The resolver fee applies only to dispute resolution.
 4. The resolver fee is calculated before the disputed amount is allocated.
-5. Fee rates and recipient addresses are recorded for each project and cannot be changed while that project is active.
+5. Fee rates and recipient addresses are recorded for each project and are immutable after project creation.
 6. All calculations use CAPMAN's smallest unit.
 7. Rounding is always down.
 8. Total distributions must not exceed the available milestone escrow balance.
@@ -300,6 +302,6 @@ Before contract deployment, confirm:
 ---
 
 **Document owner:** MilestoneX Project  
-**Version:** Draft 1.1  
+**Version:** Draft 1.2  
 **Date:** 30 December 2026  
-**Reconciliation:** Aligned with Phase 1 Users, Journeys and Requirements Draft 1.1
+**Reconciliation:** Reconciled with Phase 1 Users, Journeys and Requirements Draft 1.2
