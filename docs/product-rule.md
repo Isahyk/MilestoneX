@@ -46,7 +46,7 @@ No administrator may arbitrarily withdraw or move escrow funds. MVP1 has no paus
 5. The project budget must equal the sum of all milestone amounts.
 6. Deadlines must be valid future timestamps when the project is created.
 7. Client, freelancer and resolver addresses must be different.
-8. At creation, the project copies the configured CAPMAN token address, resolver address, treasury address, platform fee rate and resolver fee rate into its immutable project terms.
+8. At creation, the project records the configured CAPMAN token address, provisional resolver assignment, treasury address, platform fee rate and resolver fee rate. The token address, treasury address and fee rates are immutable from creation; the resolver assignment is provisional and may be changed only by the platform before funding under the reassignment rule below.
 9. The freelancer must accept or reject the project on-chain.
 10. The client cannot fund the project until the freelancer accepts.
 
@@ -286,6 +286,9 @@ Evidence uploads and off-chain messages do not require an on-chain transaction.
 - Dispute resolution remains centralised within each project: one assigned resolver makes the final MVP1 decision.
 - Resolver inactivity or loss of the assigned resolver key can leave disputed funds locked unless the parties agree to mutual cancellation.
 - The platform's resolver registry and assignment authority are privileged controls and must be protected; they cannot withdraw or redirect escrow funds.
+- Resolver registry management must use restricted administrator access, emit events for approval, suspension and reassignment, and prevent a suspended resolver from receiving new assignments.
+- Resolver capacity checks and counter updates must be enforced by the contract, not only by the frontend or backend.
+- Resolver replacement after funding is not supported in MVP1; a lost or unavailable resolver key can therefore leave a dispute unresolved.
 - Suspending a resolver prevents new assignments but does not silently replace the resolver on already funded projects.
 - MVP1 has no administrative override for locked funds.
 - Testnet data and deployments may be reset.
@@ -305,6 +308,9 @@ Before contract deployment, confirm:
 - [ ] Treasury address and the approved resolver registry are configured.
 - [ ] At least three approved resolvers are available for the initial operating target.
 - [ ] Resolver eligibility, participant-conflict checks, reassignment-before-funding and the 10-funded-active-project cap are tested.
+- [ ] Only authorized platform administrators can approve or suspend resolvers; these actions emit auditable events and cannot move escrow funds.
+- [ ] Suspended resolvers cannot receive new assignments, and existing funded assignments cannot be silently changed.
+- [ ] Resolver capacity is enforced on-chain, not solely by the application interface.
 - [ ] Resolver counts increment only on successful funding and decrement once on first Completed or Cancelled transition.
 - [ ] Fee calculations and rounding are covered by tests.
 - [ ] Project completion and cancellation rules are covered by tests.
