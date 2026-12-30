@@ -236,15 +236,15 @@ sequenceDiagram
     API-->>WEB: Upload authorization
     WEB->>STORE: Upload evidence
     STORE-->>WEB: Evidence reference
-    WEB->>W: Request submitMilestone(projectId, milestoneId, description, evidenceRef)
+    WEB->>W: Request submitMilestone(projectId, milestoneId, submissionHash)
     W->>E: Signed transaction
     E->>E: Check freelancer, funded project and milestone state
-    E->>E: Record submission and timestamp
+    E->>E: Record submissionHash and timestamp
     E-->>WEB: MilestoneSubmitted event
     WEB-->>F: Show submitted after confirmation
 ```
 
-Evidence upload is an off-chain operation. The contract submission transaction records the required description/reference; a failed or reverted transaction must not show the milestone as submitted.
+Evidence upload is an off-chain operation. The contract submission transaction records only the submissionHash and timestamp; descriptions, evidence files and communications remain off-chain. A failed or reverted transaction must not show the milestone as submitted.
 
 ### 9.7 Release payment sequence
 
@@ -261,9 +261,9 @@ sequenceDiagram
     W->>E: approveAndPay(projectId, milestoneId)
     E->>E: Check client, Submitted state and escrow accounting
     E->>E: Calculate platform fee and net payment
+    E->>E: Mark milestone Paid and update project completion
     E->>T: Transfer freelancer net amount
     E->>T: Transfer platform fee to treasury
-    E->>E: Mark milestone Paid and update project completion
     E-->>WEB: MilestonePaid event
     WEB-->>C: Show payment after confirmation
 ```
@@ -282,14 +282,14 @@ sequenceDiagram
     R->>WEB: Review evidence and choose gross award
     WEB-->>R: Show 1% resolver fee, 2% platform fee and allocations
     R->>W: Confirm resolution
-    W->>E: resolveDispute(projectId, milestoneId, grossAward, reason)
+    W->>E: resolveDispute(projectId, milestoneId, grossAward, reasonHash)
     E->>E: Check assigned resolver, Disputed state and closed evidence window
     E->>E: Validate award and calculate all allocations
+    E->>E: Mark milestone Resolved and update project completion
     E->>T: Transfer resolver fee
     E->>T: Transfer freelancer net award
     E->>T: Transfer platform fee
     E->>T: Transfer client refund
-    E->>E: Mark milestone Resolved and update project completion
     E-->>WEB: DisputeResolved event
     WEB-->>R: Show resolution after confirmation
 ```
@@ -304,7 +304,9 @@ stateDiagram-v2
     EligibleState --> Disputed: eligible party opens dispute
     Disputed --> EvidenceWindow: record dispute and start 3-day window
     EvidenceWindow --> AwaitingDecision: evidence window closes
+    EvidenceWindow --> Cancelled: accepted mutual cancellation
     AwaitingDecision --> Resolved: assigned resolver decides
+    AwaitingDecision --> Cancelled: accepted mutual cancellation
     Disputed --> Cancelled: accepted mutual cancellation
     Resolved --> [*]
     Cancelled --> [*]
@@ -360,7 +362,7 @@ The table lists the MVP1 state-changing entry points, expected event evidence an
 | `cancelUnfunded` | Client or freelancer | Project not funded and not final; caller is a project participant | Independently cancels unfunded project and its milestones | `ProjectCancelled` | Either participant succeeds; unrelated caller fails; funded/final project fails; all milestones become Cancelled; no token transfer or resolver counter change |
 | `reassignResolver` | Administrator | Project unfunded; replacement approved, active, below capacity and distinct from participants | Changes provisional resolver, returns project to Created and clears freelancer acceptance | `ResolverReassigned` | Unauthorized caller fails; invalid/inactive/full/conflicting resolver fails; funded project cannot be reassigned; prior acceptance cleared; event emitted |
 | `fundProject` | Client | Accepted; exact full budget; correct token; resolver active, distinct and below capacity | Transfers exact budget, marks project funded, locks resolver and increments resolver capacity once | `ProjectFunded` | Exact funding succeeds; partial/excess/wrong token/inactive resolver/full capacity fail; failed or fee-on-transfer token reverts all state/counter changes; duplicate funding fails; exact event values; count increments once |
-| `submitMilestone` | Freelancer | Funded project; milestone Pending or RevisionRequested; valid work description and evidence reference | Records submission and timestamp | `MilestoneSubmitted` | Correct freelancer succeeds; wrong caller/state fails; empty/invalid required data fails; deadline rule is tested once decided; duplicate submission fails |
+| `submitMilestone` | Freelancer | Funded project; milestone Pending or RevisionRequested; valid submissionHash | Records submission hash and timestamp; description and evidence remain off-chain | `MilestoneSubmitted` | Correct freelancer succeeds; wrong caller/state fails; zero/invalid hash fails; deadline rule is tested once decided; duplicate submission fails |
 | `requestRevision` | Client | Milestone Submitted; fewer than two rounds used | Records revision request and increments revision count | `RevisionRequested` | Correct client succeeds; wrong caller/state fails; maximum two rounds enforced; event count and state match |
 | `approveAndPay` | Client | Funded project; milestone Submitted; sufficient escrow | Pays freelancer net award and treasury fee; marks milestone Paid | `MilestonePaid` | Correct client succeeds; wrong caller/state fails; 2% fee and rounding boundaries; exact recipients/amounts; transfer failure rolls back all transfers and state; duplicate payment fails; event matches transfers |
 | `openDispute` | Eligible client or freelancer under Product Rules | Milestone and caller meet the applicable dispute trigger | Marks milestone Disputed and starts evidence window | `DisputeOpened` | Each allowed role/state/time condition; forbidden role and early boundary fail; duplicate dispute fails; evidence deadline and event timestamp correct |
