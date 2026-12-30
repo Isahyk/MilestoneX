@@ -1,7 +1,7 @@
 # MilestoneX MVP1 Product Rules
 
-**Step 0.2 · Draft 1.3 · 30 December 2026**  
-**Status:** Draft 1.3 — resolver pool, funded-project capacity and rejection rules reconciled
+**Step 0.2 · Draft 1.4 · 30 December 2026**  
+**Status:** Draft 1.4 — requirements, administrator custody and contract safeguards reconciled
 
 ## 1. Scope
 
@@ -276,14 +276,14 @@ Evidence uploads and off-chain messages do not require an on-chain transaction.
 ## 14. Security and Technical Rules
 
 - Deploy a non-upgradeable escrow contract; no proxy, arbitrary delegatecall, self-destruct or administrative code-replacement path.
-- Give privileged resolver-registry and pre-funding reassignment authority only to the approved 2-of-3 Safe multisig. The deployer account must not retain privileged access after deployment.
-- Do not add pause, emergency withdrawal, rescue of the configured CAPMAN token, escrow redirection or dispute-outcome override functions in MVP1.
+- Give privileged resolver-registry and pre-funding reassignment authority only to a Safe 2-of-3 multisig. The intended operating model is three independent signers, each controlling one key. For MVP1 testnet only, one operator may temporarily control three separately stored keys while independent signers are unavailable; this is not independent control and must never be described as such. Three independent signers are mandatory before any mainnet release. The deployer account must not retain privileged access after deployment, and the backend must never custody administrator keys.
+- Keep the escrow contract non-upgradeable: no proxy, upgrade mechanism, pause function, emergency withdrawal, rescue of the configured CAPMAN token, arbitrary transfer, escrow redirection or dispute-outcome override functions in MVP1.
 - Use least-privilege role checks and reject zero addresses, participant conflicts, invalid states, invalid deadlines, out-of-range fees and invalid amounts.
 - Use OpenZeppelin SafeERC20 and ReentrancyGuard where appropriate; apply checks-effects-interactions to all token-moving paths.
 - Verify exact token receipt on funding and use only the configured CAPMAN token. Confirm before integration that it has no fee-on-transfer, rebasing or other incompatible behaviour.
 - Make every settlement atomic. Update state before external token transfers; any failed transfer must revert the complete transaction and all state changes.
 - Bound loops by the 1–10 milestone project limit and prevent duplicate funding, submission, dispute, settlement and resolver-capacity updates.
-- Emit auditable events for role/registry changes, resolver assignment and reassignment, funding, submission (including submission time), review, dispute, evidence, resolution, cancellation and every settlement.
+- Emit auditable events for role/registry changes, resolver assignment and reassignment, funding, submission (including submission time), review, dispute, on-chain evidence references, where submitted, resolution, cancellation and every settlement. Evidence files and uploads remain off-chain; do not imply that uploading a file emits an on-chain event.
 - Use CAPMAN's smallest unit for calculations, timestamps in seconds and explicit rounding-down rules.
 - Never request or store users' private keys or seed phrases.
 
@@ -330,6 +330,6 @@ Before contract deployment, confirm:
 ---
 
 **Document owner:** MilestoneX Project  
-**Version:** Draft 1.3  
+**Version:** Draft 1.4  
 **Date:** 30 December 2026  
-**Reconciliation:** Reconciled with Phase 1 Users, Journeys and Requirements Draft 1.3
+**Reconciliation:** Reconciled with Phase 1 Users, Journeys and Requirements Draft 1.4
