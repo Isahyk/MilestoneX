@@ -26,10 +26,12 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Status:** Approved.
 - **Constraint:** The client, freelancer and resolver must be three different addresses.
 
-### DEC-005: Dispute Resolution
-- **Decision:** One authorised resolver per project.
-- **Reason:** Keep dispute handling straightforward in MVP1.
-- **Status:** Approved.
+### DEC-005: Dispute Resolution and Resolver Assignment
+- **Decision:** One authorised resolver is assigned to each project by platform-controlled contract configuration. The client cannot choose or override the resolver.
+- **Decision:** The resolver address is copied into each project at creation and remains immutable for that project.
+- **Capacity:** A resolver may be assigned to a maximum of 10 projects. Whether this counts active assignments or lifetime assignments must be confirmed before contract implementation.
+- **Reason:** Prevent client-controlled resolver selection and limit resolver workload.
+- **Status:** Approved, with capacity-counting detail pending confirmation.
 - **Constraint:** Only the resolver address recorded for that project may resolve its disputes. The resolver cannot withdraw funds independently or resolve unrelated milestones.
 
 ### DEC-006: Platform Fee
@@ -54,8 +56,8 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Reason:** Validate functionality and security before considering production deployment.
 - **Status:** Approved.
 
-### DEC-010: Project Terms and Fee Configuration
-- **Decision:** Project terms, the configured CAPMAN token address, fee rates and fee recipient addresses are recorded for each project and immutable after project creation.
+### DEC-010: Project Terms and Platform Configuration
+- **Decision:** Project terms, the configured CAPMAN token address, platform-assigned resolver address, treasury address, fee rates and fee recipient addresses are copied into each project and immutable after project creation.
 - **Reason:** Protect the agreement both participants accepted and prevent later changes to settlement terms.
 - **Status:** Approved.
 - **Implication:** If terms need to change before funding, the unfunded project must be cancelled and recreated.
@@ -67,7 +69,7 @@ This document records approved product and technical decisions for MilestoneX. D
 
 ### DEC-012: Review and Dispute Time Windows
 - **Decision:** The client review period is 3 days, followed by a 7-day additional response period for an unreviewed submission.
-- **Decision:** A client may dispute a Pending milestone 7 days after its deadline if work has not been submitted. A freelancer may dispute an unreviewed submission after 10 days.
+- **Decision:** A client may dispute a Pending milestone 7 days after its deadline if work has not been submitted. A freelancer disputing a Submitted milestone because it remains unreviewed must wait until 10 days after submission.
 - **Decision:** Both parties have a 3-day evidence window after a dispute is opened; the resolver may decide only after that window closes.
 - **Status:** Approved.
 
@@ -78,7 +80,7 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Status:** Approved.
 
 ### DEC-014: Cancellation
-- **Decision:** Either participant may independently cancel an unfunded project.
+- **Decision:** Either participant may independently cancel an unfunded project. Freelancer rejection of an invitation permanently cancels the project and all its milestones; no escrow funds are transferred.
 - **Decision:** After funding, cancellation requires a proposal from one participant and on-chain acceptance by the other within 7 days.
 - **Decision:** The proposal specifies the freelancer's gross award for every unsettled milestone. The 2% platform fee applies; no resolver fee applies.
 - **Decision:** A rejected proposal closes without distributing funds; the project remains active.
