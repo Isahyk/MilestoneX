@@ -131,7 +131,8 @@ flowchart LR
     IDX --> DB
     RPC -->|read and submit transactions| CH[MilestoneX contracts]
     CH -->|receipts and events| RPC
-    CH <--> TKN[CAPMAN ERC-20]
+    CH -->|token calls| TKN[CAPMAN ERC-20]
+    TKN -->|transfer result| CH
 ```
 
 ### 9.2 Container view
