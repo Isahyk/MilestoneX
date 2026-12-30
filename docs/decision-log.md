@@ -1,6 +1,6 @@
 # MilestoneX – Decision Log
 
-This document records important product and technical decisions made during MilestoneX development.
+This document records approved product and technical decisions for MilestoneX. Decisions that are still awaiting verification or implementation are identified as pending.
 
 ## Decision Records
 
@@ -10,34 +10,38 @@ This document records important product and technical decisions made during Mile
 - **Status:** Approved.
 
 ### DEC-002: Payment Token
-- **Decision:** Use the existing CAPMAN ERC-20 token.
+- **Decision:** Use the existing CAPMAN ERC-20 test token.
 - **Reason:** Reuse the token already created for the CapMan staking application.
 - **Status:** Approved.
-- **Pending:** Verify contract address, decimals and token behaviour.
+- **Pending verification:** Base Sepolia contract address, decimals, transfer behaviour and any owner, pause or blacklist powers.
 
 ### DEC-003: Smart Contract Development Framework
 - **Decision:** Foundry.
-- **Reason:** Solidity compilation, automated testing and deployment support.
+- **Reason:** Supports Solidity compilation, automated testing and deployment.
 - **Status:** Approved.
 
 ### DEC-004: Project Participants
 - **Decision:** One client and one freelancer per project.
 - **Reason:** Keep MVP1 simple and reduce contract complexity.
 - **Status:** Approved.
+- **Constraint:** The client, freelancer and resolver must be three different addresses.
 
 ### DEC-005: Dispute Resolution
 - **Decision:** One authorised resolver per project.
 - **Reason:** Keep dispute handling straightforward in MVP1.
 - **Status:** Approved.
+- **Constraint:** Only the resolver address recorded for that project may resolve its disputes. The resolver cannot withdraw funds independently or resolve unrelated milestones.
 
 ### DEC-006: Platform Fee
 - **Decision:** 2% of the freelancer's gross milestone award.
-- **Recipient:** MilestoneX treasury.
+- **Recipient:** Configured MilestoneX treasury.
+- **Applies to:** Ordinary milestone approval, dispute resolution and mutual cancellation after funding.
 - **Status:** Approved for MVP1.
 
 ### DEC-007: Resolver Fee
 - **Decision:** 1% of the full disputed milestone amount.
 - **Recipient:** Authorised resolver.
+- **Applies to:** Dispute resolution only, including when the freelancer's award is zero.
 - **Status:** Approved for MVP1.
 
 ### DEC-008: Milestone Settlement
@@ -46,10 +50,58 @@ This document records important product and technical decisions made during Mile
 - **Status:** Approved.
 
 ### DEC-009: Project Scope
-- **Decision:** MVP1 is testnet-only on Base Sepolia.
-- **Reason:** Validate functionality and security before considering mainnet deployment.
+- **Decision:** MVP1 is testnet-only on Base Sepolia and has no mainnet release.
+- **Reason:** Validate functionality and security before considering production deployment.
+- **Status:** Approved.
+
+### DEC-010: Project Terms and Fee Configuration
+- **Decision:** Project terms, the configured CAPMAN token address, fee rates and fee recipient addresses are recorded for each project and immutable after project creation.
+- **Reason:** Protect the agreement both participants accepted and prevent later changes to settlement terms.
+- **Status:** Approved.
+- **Implication:** If terms need to change before funding, the unfunded project must be cancelled and recreated.
+
+### DEC-011: Project and Milestone Limits
+- **Decision:** Each project contains between 1 and 10 milestones. Every milestone has a positive amount, and the project budget equals the sum of milestone amounts.
+- **Decision:** A maximum of two revision rounds is allowed per milestone.
+- **Status:** Approved.
+
+### DEC-012: Review and Dispute Time Windows
+- **Decision:** The client review period is 3 days, followed by a 7-day additional response period for an unreviewed submission.
+- **Decision:** A client may dispute a Pending milestone 7 days after its deadline if work has not been submitted. A freelancer may dispute an unreviewed submission after 10 days.
+- **Decision:** Both parties have a 3-day evidence window after a dispute is opened; the resolver may decide only after that window closes.
+- **Status:** Approved.
+
+### DEC-013: Funding and Automatic Settlement
+- **Decision:** The client funds the exact full project budget in one transaction after freelancer acceptance. Partial funding and excess funding are not supported.
+- **Decision:** No automatic payment, refund or release occurs because of inactivity or a missed deadline.
+- **Reason:** Funds move only through an explicitly authorised settlement action.
+- **Status:** Approved.
+
+### DEC-014: Cancellation
+- **Decision:** Either participant may independently cancel an unfunded project.
+- **Decision:** After funding, cancellation requires a proposal from one participant and on-chain acceptance by the other within 7 days.
+- **Decision:** The proposal specifies the freelancer's gross award for every unsettled milestone. The 2% platform fee applies; no resolver fee applies.
+- **Decision:** A rejected proposal closes without distributing funds; the project remains active.
+- **Status:** Approved.
+
+### DEC-015: Project Completion
+- **Decision:** A funded project becomes Completed only when every milestone is Paid, Resolved or Cancelled.
+- **Decision:** An unfunded project cancelled by either participant becomes Cancelled independently of its milestone states.
+- **Status:** Approved.
+
+### DEC-016: Settlement Transfers and Failure Handling
+- **Decision:** Settlement uses direct token transfers to the appropriate recipients; there is no separate withdrawal or claim function.
+- **Decision:** A settlement that includes multiple transfers must be atomic. If any transfer fails, the entire transaction reverts and no related milestone or project state changes.
 - **Status:** Approved.
 
 ## Future Decisions
 
-Decisions about frontend architecture, backend technology, indexing, storage and deployment infrastructure will be recorded as those areas are finalised.
+The following areas have not yet been finalised and must be documented when decisions are made:
+- Frontend architecture and framework.
+- Backend technology and authentication implementation details.
+- Evidence storage and file-access design.
+- Event indexing and transaction-history infrastructure.
+- Deployment and hosting infrastructure.
+- Final CAPMAN, treasury and resolver configuration values.
+
+Do not treat an item in this future-decision list as approved until it has been explicitly decided and recorded.
