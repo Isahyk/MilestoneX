@@ -292,7 +292,7 @@ Project completion	Mark a funded project Completed when every milestone is Paid,
     • The freelancer must accept before the client can fund.
     • If the freelancer rejects the invitation, the project and all its milestones must immediately and permanently become Cancelled; no funding or escrow transfer is permitted.
     • Funding must cover the exact full project budget.
-    • Project terms cannot be changed after creation.
+    • Project terms cannot be changed after creation, except that the platform may reassign the resolver before funding under the controlled reassignment rule in US-02; the freelancer must accept the updated assignment, and no resolver change is permitted after funding.
     • A funded project can become Completed only when every milestone is Paid, Resolved or Cancelled.
     • An unfunded project can become Cancelled independently of its milestone states and has no escrow balance.
     • A funded project can be cancelled through the agreed mutual cancellation process.
