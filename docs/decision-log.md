@@ -118,6 +118,13 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Reason:** Keep the MVP1 application architecture simple by using the approved Next.js foundation rather than introducing a separate backend application.
 - **Status:** Approved.
 
+### DEC-021: MVP1 Database
+- **Decision:** Use PostgreSQL as the application database for MVP1.
+- **Scope:** Store user profiles, off-chain application records, notification state and indexed blockchain references/history. PostgreSQL is a read and application-data store; confirmed contract state remains authoritative for escrow funds, financial balances and project/milestone financial status.
+- **Qualification:** The database schema, migration approach and hosting provider remain pending.
+- **Reason:** Provides a relational data store for the platform's structured application records and searchable blockchain read model.
+- **Status:** Approved.
+
 ### DEC-016: Settlement Transfers and Failure Handling
 - **Decision:** Settlement uses direct token transfers to the appropriate recipients; there is no separate withdrawal or claim function.
 - **Decision:** A settlement that includes multiple transfers must be atomic. If any transfer fails, the entire transaction reverts and no related milestone or project state changes.
