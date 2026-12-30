@@ -312,7 +312,7 @@ Security
     • The contract must enforce role permissions and valid state transitions.
     • No private keys or seed phrases must ever be requested or stored.
     • Contract functions must protect against reentrancy and duplicate settlement.
-    • Only the platform-configured resolver recorded for the project may settle disputes. A resolver may be assigned to a maximum of 10 projects; whether this counts active assignments or lifetime assignments remains to be confirmed before contract implementation.
+    • Only the platform-configured resolver recorded for the project may settle disputes. A resolver may have no more than 10 active projects assigned at a time. A project counts as active from creation until it reaches Completed or Cancelled, including while awaiting freelancer acceptance or funding. Project creation must fail when the configured resolver already has 10 active projects. Increase the count once at creation and decrease it once on the first transition to Completed or Cancelled.
     • Administrative functions must not permit arbitrary escrow withdrawals.
     • Token transfers and balance changes must be validated.
 Reliability
