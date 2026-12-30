@@ -44,7 +44,7 @@ No administrator may arbitrarily withdraw or move escrow funds. MVP1 has no paus
 3. Each milestone must have a title, deliverable, acceptance criteria, amount and deadline.
 4. Every milestone amount must be greater than zero.
 5. The project budget must equal the sum of all milestone amounts.
-6. Deadlines must be valid future timestamps when the project is created.
+6. The project deadline and every milestone deadline must be valid future timestamps when the project is created. Every milestone deadline must be on or before the project deadline. The project deadline is the overall agreed target; milestone deadlines control milestone-level lateness and dispute eligibility. Neither deadline automatically releases funds, cancels work or changes a milestone state.
 7. Client, freelancer and resolver addresses must be different.
 8. At creation, the project records the configured CAPMAN token address, provisional resolver assignment, treasury address, platform fee rate and resolver fee rate. The token address, treasury address and fee rates are immutable from creation; the resolver assignment is provisional and may be changed only by the platform before funding under the reassignment rule below.
 9. The freelancer must accept or reject the project on-chain.
@@ -121,7 +121,9 @@ For an unreviewed submission, the 10-day period consists of the 3-day client rev
 
 The platform should send reminders when relevant deadlines or review periods pass.
 
-A missed deadline does not automatically change a milestone's state.
+A missed milestone deadline does not automatically change a milestone's state or prevent later submission. While a funded milestone remains Pending and no dispute has been opened, the freelancer may still submit work after its deadline. The submission must record its timestamp and be visibly marked late when submitted after the milestone deadline. Once the client opens a deadline-based dispute, the milestone is Disputed and further submission is blocked; the resolver then considers the evidence. If a late submission is made before a dispute transaction is confirmed, the milestone becomes Submitted and the client may review or dispute the submitted work under the normal rules. Transaction order on-chain determines which action succeeds.
+
+The project deadline does not independently block submissions or create a project-wide dispute. It is an overall schedule boundary validated against all milestone deadlines; enforcement and remedies remain milestone-specific.
 
 ## 8. Disputes and Resolution
 
@@ -273,14 +275,16 @@ Evidence uploads and off-chain messages do not require an on-chain transaction.
 
 ## 14. Security and Technical Rules
 
-- Use reentrancy protection for fund-moving operations.
-- Follow checks-effects-interactions and safe token-transfer practices.
-- Validate caller permissions, project state, milestone state, token address and available balances.
-- Prevent duplicate funding and duplicate settlement.
-- Use timestamps in seconds.
-- Use CAPMAN's smallest unit for all token calculations.
-- Ensure failed transfers revert the entire settlement transaction.
-- Emit events for important project, milestone, funding, payment, dispute, resolution and cancellation actions.
+- Deploy a non-upgradeable escrow contract; no proxy, arbitrary delegatecall, self-destruct or administrative code-replacement path.
+- Give privileged resolver-registry and pre-funding reassignment authority only to the approved 2-of-3 Safe multisig. The deployer account must not retain privileged access after deployment.
+- Do not add pause, emergency withdrawal, rescue of the configured CAPMAN token, escrow redirection or dispute-outcome override functions in MVP1.
+- Use least-privilege role checks and reject zero addresses, participant conflicts, invalid states, invalid deadlines, out-of-range fees and invalid amounts.
+- Use OpenZeppelin SafeERC20 and ReentrancyGuard where appropriate; apply checks-effects-interactions to all token-moving paths.
+- Verify exact token receipt on funding and use only the configured CAPMAN token. Confirm before integration that it has no fee-on-transfer, rebasing or other incompatible behaviour.
+- Make every settlement atomic. Update state before external token transfers; any failed transfer must revert the complete transaction and all state changes.
+- Bound loops by the 1–10 milestone project limit and prevent duplicate funding, submission, dispute, settlement and resolver-capacity updates.
+- Emit auditable events for role/registry changes, resolver assignment and reassignment, funding, submission (including submission time), review, dispute, evidence, resolution, cancellation and every settlement.
+- Use CAPMAN's smallest unit for calculations, timestamps in seconds and explicit rounding-down rules.
 - Never request or store users' private keys or seed phrases.
 
 ## 15. Known Limitations
@@ -317,6 +321,11 @@ Before contract deployment, confirm:
 - [ ] Fee calculations and rounding are covered by tests.
 - [ ] Project completion and cancellation rules are covered by tests.
 - [ ] All milestone transitions and role restrictions are covered by tests.
+- [ ] Late submission before dispute, dispute-versus-submission transaction ordering, late flags and project/milestone deadline validation are covered by tests.
+- [ ] The contract is non-upgradeable and has no pause, escrow withdrawal, CAPMAN rescue or dispute override path.
+- [ ] All privileged roles are assigned to the 2-of-3 Safe; the deployer has no residual privileged role.
+- [ ] Safe signer independence, threshold operation, role restrictions and emitted admin events are verified.
+- [ ] Reentrancy, exact token receipt, atomic transfer failure, duplicate settlement, fee boundaries and resolver counter invariants are covered by unit, fuzz and invariant tests.
 
 ---
 
