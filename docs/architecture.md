@@ -335,7 +335,7 @@ flowchart TB
 
 This is a logical deployment view, not a final vendor or hosting selection. Frontend/API hosting, database hosting, indexer runtime hosting, CI provider, deployment-key custody and monitoring remain pending decisions. The administrator/deployer must not gain a path to withdraw or redirect escrow funds.
 
-### 9.10 Event Indexing Operation
+### 9.11 Event Indexing Operation
 - Run the indexer as a separate Node.js worker process, not inside a user-facing Next.js request.
 - Use viem to read MilestoneX contract logs from the Base Sepolia RPC and PostgreSQL to persist the indexing cursor, processed logs and derived read models.
 - Process only logs behind a configurable confirmation threshold. Do not send notifications or trigger other irreversible off-chain actions from unconfirmed logs.
