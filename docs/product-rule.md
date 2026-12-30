@@ -1,7 +1,7 @@
 # MilestoneX MVP1 Product Rules
 
 **Step 0.2 · Draft 1.2 · 30 December 2026**  
-**Status:** Updated; resolver assignment and Phase 1 requirements reconciliation in progress
+**Status:** Draft 1.3 — resolver assignment and capacity rule confirmed
 
 ## 1. Scope
 
@@ -50,7 +50,7 @@ No administrator may arbitrarily withdraw or move escrow funds. MVP1 has no paus
 9. The freelancer must accept or reject the project on-chain.
 10. The client cannot fund the project until the freelancer accepts.
 
-The assigned resolver and applicable fees must be visible to both parties before the freelancer accepts. The resolver must be different from the client and freelancer. A resolver may be assigned to a maximum of 10 projects. The maximum is 10 projects assigned to a resolver. Whether this limit counts active assignments or lifetime assignments remains to be confirmed before contract implementation.
+The assigned resolver and applicable fees must be visible to both parties before the freelancer accepts. The resolver must be different from the client and freelancer. A resolver may have no more than 10 active projects assigned at any time. A project counts as active from creation until it reaches Completed or Cancelled, including while it is awaiting freelancer acceptance or funding. Project creation must revert if the configured resolver already has 10 active projects. The resolver's active-project count increases once when a project is created and decreases once when that project first reaches Completed or Cancelled; duplicate state transitions must not decrement it again.
 
 Project terms, fee rates, token address and fee recipient addresses are immutable after creation.
 
