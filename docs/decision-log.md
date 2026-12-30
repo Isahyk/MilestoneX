@@ -134,6 +134,16 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Reason:** R2 offers an S3-compatible object-storage service with a useful free allowance and no egress fees, while keeping private evidence separate from the relational database.
 - **Status:** Approved.
 
+### DEC-023: MVP1 Blockchain Event Indexing
+- **Decision:** Use a self-hosted Node.js background worker built with viem to index MilestoneX contract events from Base Sepolia into PostgreSQL.
+- **Processing:** Poll contract logs, wait for a configurable confirmation threshold, and maintain a persistent indexing cursor. Use chain ID, transaction hash and log index as an idempotency key.
+- **Reorganisation handling:** Persist block hashes, detect non-canonical processed blocks, roll back affected derived records and replay the replacement canonical chain. Never trigger irreversible off-chain actions from unconfirmed logs.
+- **Scope boundary:** The indexer is a read-model and notification input only. It cannot authorise or initiate escrow transfers; contract state remains authoritative.
+- **MVP constraint:** Start with one worker process and database locking to prevent concurrent duplicate processing. Avoid a paid indexing service or separate indexing platform for MVP1.
+- **Qualification:** Hosting, monitoring and the actual confirmation threshold must be configured and tested before deployment.
+- **Reason:** Reuses viem and PostgreSQL already selected for the stack, avoids another vendor dependency and is sufficient for MVP1's expected event volume.
+- **Status:** Approved.
+
 ### DEC-016: Settlement Transfers and Failure Handling
 - **Decision:** Settlement uses direct token transfers to the appropriate recipients; there is no separate withdrawal or claim function.
 - **Decision:** A settlement that includes multiple transfers must be atomic. If any transfer fails, the entire transaction reverts and no related milestone or project state changes.
