@@ -1,5 +1,5 @@
 MilestoneX Phase 1: Users, Journeys and Requirements
-MVP1 · Draft 1.2 · 30 December 2026
+MVP1 · Draft 1.3 · 30 December 2026
 Reference: Product Rules Draft 1.2
 1. Overview
 MilestoneX is a milestone-based freelance escrow platform. It allows clients to reserve CAPMAN test tokens in an escrow contract and pay freelancers as agreed milestones are completed.
@@ -301,7 +301,7 @@ No unauthorized or duplicate transition may be allowed.
 6.3 Payment and fee requirements
     • All project payments use the configured CAPMAN token.
     • The platform fee is 2% of the freelancer's gross award.
-    • The resolver fee is 1% of the full disputed milestone amount. The resolver is assigned by platform-controlled contract configuration, not selected by the client. A resolver may be assigned to a maximum of 10 projects; whether this means active or lifetime assignments remains to be confirmed.
+    • The resolver fee is 1% of the full disputed milestone amount. The resolver is assigned by platform-controlled contract configuration, not selected by the client. A resolver may have no more than 10 active projects assigned at a time. A project counts as active from creation until it reaches Completed or Cancelled, including while awaiting freelancer acceptance or funding. Project creation must fail if the configured resolver already has 10 active projects. Increase the active-project count once at creation and decrease it once on the first transition to Completed or Cancelled.
     • The resolver fee is deducted before the disputed amount is allocated.
     • The resolver fee does not apply to ordinary milestone approval or mutual cancellation.
     • Fee rates and recipient addresses are recorded for each project and are immutable after project creation.
@@ -365,4 +365,4 @@ Phase 1 is complete only when the following conditions are satisfied:
 Phase 1 completion decision: Pending the outstanding exit-gate items.
 
 Document owner: MilestoneX Project
-Status: Draft 1.2 — Under review
+Status: Draft 1.3 — Under review
