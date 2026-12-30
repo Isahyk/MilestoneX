@@ -115,24 +115,24 @@ The consolidated list of pending implementation and architecture decisions is ma
 ### 9.1 System context
 
 ```mermaid
-flowchart LR
-    C[Client] --> WEB[Browser app]
-    F[Freelancer] --> WEB
-    R[Resolver] --> WEB
-    A[Administrator] --> WEB
-    WEB -->|connect and request signatures| W[Wallet]
-    W -->|signed transaction response| WEB
-    WEB -->|HTTPS requests| API[Next.js Route Handlers]
-    W -->|signed transactions| RPC[Base Sepolia RPC]
-    WEB -->|read contract state| RPC
-    API --> DB[(PostgreSQL)]
-    API -->|authorised short-lived URLs| STORE[(Private Cloudflare R2 bucket)]
-    IDX[Event indexer] -->|reads confirmed logs| RPC
+graph LR
+    C["Client"] --> WEB["Browser app"]
+    F["Freelancer"] --> WEB
+    R["Resolver"] --> WEB
+    A["Administrator"] --> WEB
+    WEB --> W["Wallet"]
+    W --> WEB
+    WEB --> API["Application API"]
+    W --> RPC["Base Sepolia"]
+    WEB --> RPC
+    API --> DB["PostgreSQL"]
+    API --> STORE["Private file storage"]
+    IDX["Event indexer"] --> RPC
     IDX --> DB
-    RPC -->|read and submit transactions| CH[MilestoneX contracts]
-    CH -->|receipts and events| RPC
-    CH -->|token calls| TKN[CAPMAN ERC-20]
-    TKN -->|transfer result| CH
+    RPC --> ESC["Escrow contract"]
+    ESC --> RPC
+    ESC --> TOKEN["CAPMAN token"]
+    TOKEN --> ESC
 ```
 
 ### 9.2 Container view
