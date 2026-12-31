@@ -303,6 +303,8 @@ Evidence uploads and off-chain messages do not require an on-chain transaction.
 
 ## 16. Pre-Deployment Checks
 
+The approved [Contract Specification v1.0](contract-spec.md) and DEC-032–037 operationalize these rules, including the exact version guards, proposal identity and expiry, bounded resolver rotation, evidence cutoff, treasury snapshot checks and isolated global liability. They do not change the fee rates, roles, permitted settlement paths or testnet scope. Stale wallet actions must be refreshed and explicitly reconfirmed.
+
 Before contract deployment, confirm:
 
 - [ ] CAPMAN is deployed on Base Sepolia.
@@ -325,6 +327,7 @@ Before contract deployment, confirm:
 - [ ] The contract is non-upgradeable and has no pause, escrow withdrawal, CAPMAN rescue or dispute override path.
 - [ ] All privileged roles are assigned to the 2-of-3 Safe; the deployer has no residual privileged role.
 - [ ] Safe signer independence, threshold operation, role restrictions and emitted admin events are verified.
+- [ ] Stale milestone/assignment versions (including A→B→A), expected treasury and proposal IDs are tested; canonical terms reference vector matches Solidity and viem; global liability and exact outgoing balance delta are verified.
 - [ ] Reentrancy, exact token receipt, atomic transfer failure, duplicate settlement, fee boundaries and resolver counter invariants are covered by unit, fuzz and invariant tests.
 
 ---
