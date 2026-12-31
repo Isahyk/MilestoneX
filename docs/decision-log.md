@@ -179,7 +179,7 @@ This document records approved product and technical decisions for MilestoneX. D
 
 ### DEC-028: Single Escrow Contract for MVP1
 - **Decision:** Deploy one non-upgradeable MilestoneX escrow contract instance on Base Sepolia. The instance manages all MVP1 projects and their milestones through project IDs and internal accounting; do not deploy a separate escrow contract per project or introduce a factory.
-- **Reason:** A single audited code path and shared resolver registry simplify deployment, testing, indexing and administration for the MVP1 scope.
+- **Reason:** A single reviewable code path and shared resolver registry simplify deployment, testing, indexing and administration for the MVP1 scope.
 - **Security boundary:** Every project must maintain isolated accounting and state. A project's settlement must never use another project's escrow balance.
 - **Status:** Approved for MVP1 testnet.
 
@@ -199,6 +199,38 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Decision:** Maintain a monotonically increasing version counter for each milestone. Increment it whenever a milestone transition or update can affect whether a funded cancellation proposal remains valid. A cancellation proposal snapshots the version and state of every unsettled milestone it covers. acceptCancellation must verify that every covered milestone still has the recorded version and state; otherwise, the proposal is stale and must revert.
 - **Reason:** Prevent a cancellation proposal from settling against milestone state that changed after the proposal was created, while avoiding invalidation from unrelated milestones.
 - **Status:** Approved for MVP1 testnet.
+
+### DEC-032: Bounded Resolver Rotation and Suspension
+- **Decision:** Maintain a circular doubly linked eligible-resolver queue with a cursor; members are exactly registered active resolvers with fewer than 10 funded active projects. At creation select the first non-conflicting address starting at the cursor, inspect at most three distinct entries and advance to the selected successor. Append newly eligible addresses at the tail; handle removal/reinsertion in constant time. Keep indexed registry history separately, without a global cap.
+- **Reassignment:** Safe only before funding if the old resolver is suspended/inactive or full. Off-chain unavailability requires Safe suspension. Reassignment clears acceptance; suspension is permanent for that registered address but preserves authority for its existing funded projects. No reinstatement or post-funding replacement. Capacity alone does not suspend a resolver.
+- **Trade-off:** Deterministic rotation does not prove resolver independence or prevent multi-wallet manipulation. Screen resolver identities operationally and disclose selection/trust limits.
+- **Status:** Approved for MVP1 by delegated final specification review; implementation/invariant and gas tests pending.
+
+### DEC-033: Transaction Intent and Stale-State Protection
+- **Decision:** Initialise assignmentVersion to 1 and increment upon each pre-funding reassignment. Require expectedAssignmentVersion at acceptProject, fundProject and reassignResolver; acceptance also checks expected resolver and terms hash. Creation checks expectedTreasury against current configured default without allowing caller override.
+- **Milestones:** Initialise version to 0 and increment on every transition. Single-milestone writes require expectedVersion, and cancellation proposal creation requires the expected version for every allocation, in addition to acceptance snapshot checks. Delayed actions must revert when version mismatches; frontend must refresh and explicitly reconfirm, never silently retry.
+- **Reason:** Stop a delayed approval/revision/dispute from acting on different work, stop old assignment approvals from being reused even if the resolver address returns, and stop unreviewed cancellation allocations or treasury changes from being used.
+- **Status:** Approved for MVP1; race and stale-transaction tests pending.
+
+### DEC-034: Cancellation Proposal Identity and Time Boundaries
+- **Decision:** Monotonic per-project proposal IDs start at 1. Accept/reject/withdraw require the current ID, live state and authorized counterparty/proposer. Require exact sorted coverage of all unsettled milestones and their expected versions at creation. Expiry is inclusive at createdAt+7 days, acceptance requires strictly earlier time; changed milestone version/state makes proposal stale. Derived expiry takes precedence over staleness, but recorded terminal status takes precedence over both. New proposals can replace closed, expired or stale records; previous IDs remain auditable in events.
+- **Other timing:** Dispute eligibility and resolution begin at their respective threshold timestamps. Initial and latest submission times are recorded; review resets at each resubmission. Creation alone requires future deadlines; funding and acceptance may occur later with overdue warnings and no automatic time-based transfers.
+- **Status:** Approved for MVP1; implementation and boundary tests pending.
+
+### DEC-035: Evidence Boundary and Canonical Commitments
+- **Decision:** No standalone on-chain evidence submission in MVP1. Submission/revision/dispute/resolution transactions use nonzero bytes32 commitments; party evidence is retained and authorized off-chain. Evidence registration finalizes before the three-day deadline, not merely when an upload URL is issued. Resolver cannot decide before on-chain window closes. Backend controls, manifest serialization, data retention and reorg handling must be specified/tested before evidence integration; on-chain rules do not prove evidence fairness or availability.
+- **Terms:** Canonical schema 1 is exact UTF-8 text hashing and ordered abi.encode + keccak256 in contract-spec.md. Initial reference vector is recorded there; Solidity and viem independently reproduce it in implementation tests. Retain and verify immutable source bytes; never commit to expiring URLs.
+- **Status:** Approved for MVP1; evidence integration and cross-language implementation tests pending.
+
+### DEC-036: Fixed Contract Configuration and Isolated Settlement
+- **Decision:** One fixed CAPMAN token, Safe administrator and fee constants (200/100 bps); Safe may update the default treasury only for new projects. Snapshot treasury and all financial terms at creation. Reject zero and escrow-self recipients, and allow treasury to coincide with another role with explicit separate accounting. No admin withdrawal or recovery functions.
+- **Accounting:** Maintain global liability incrementally; verify actual escrow token balance covers liability before fund movement, exact incoming/outgoing escrow balance deltas, and post-transfer coverage. Use overflow-safe floor fee math, skip zero transfers, apply uniform nonReentrant protection to all external mutations. All token transfers atomic; failed recipient or incompatible token can block settlement with no admin bypass.
+- **Status:** Approved for MVP1; token compatibility, role configuration and executable invariants pending.
+
+### DEC-037: Contract Specification and Implementation Gate
+- **Decision:** Adopt contract-spec.md Version 1.0 as normative MVP1 contract interface, transition rules, event/custom-error catalogue, read views and implementation verification requirements. Use stable IDs, explicit enum values and getter field order; index events off-chain rather than enumerating all projects.
+- **Review:** Owner reviewed Draft 0.3 and delegated final recommendations on 31 December 2026. Design walkthrough, reference arithmetic/role checks and reconciliation completed; final spec effective on normal PR merge. No implication of completed contract tests, independent external audit, production safety or deployment.
+- **Status:** Approved for implementation after final documentation PR merges. Any future contract-rule changes require explicit specification and decision-log updates.
 
 ## Future Decisions
 
