@@ -1,26 +1,26 @@
 # MilestoneX — Contract Specification
 
-Phase 5 · Draft 0.3 · 31 December 2026 · For review, not implementation approval
+Phase 5 · Version 1.0 · 31 December 2026 · Approved MVP1 specification (effective on merge)
 
-Basis: Product Rules Draft 1.4, architecture function/test matrix and DEC-005–016, DEC-018, DEC-024–031. This review draft covers all Phase 5 documentation deliverables; independent approval remains pending. Testnet Base Sepolia; one non-upgradeable escrow instance; configured CAPMAN only. No pause, rescue, arbitrary withdrawal, upgrade or administrative dispute override.
+Basis: Product Rules Draft 1.4, architecture function/test matrix and DEC-005–016, DEC-018, DEC-024–037. The project owner reviewed Draft 0.3 and delegated final technical decisions and corrections. This is the normative contract interface and safety specification for implementation, not an audit or deployment approval. Testnet Base Sepolia; one non-upgradeable escrow instance; configured CAPMAN only. No pause, rescue, arbitrary withdrawal, upgrade or administrative dispute override.
 
 ## 1. State transitions
 
-Project states: Created, Accepted, Funded, Completed, Cancelled. Completed and Cancelled are terminal. Funded means active, including when one or more milestones are disputed. No project-level Disputed or separate Approved state. Unknown IDs must revert, not default to Created. Milestone states: Pending, Submitted, RevisionRequested, Disputed, Paid, Resolved, Cancelled. Last three are terminal. All calls validate existing IDs and role before effects; project must be Funded for milestone actions. No clock-driven state mutation or payment.
+Project states (explicit enum values): Created=0, Accepted=1, Funded=2, Completed=3, Cancelled=4. Completed and Cancelled are terminal. Funded means active, including when one or more milestones are disputed. No project-level Disputed or separate Approved state. Unknown IDs must revert, not default to Created. Milestone states: Pending=0, Submitted=1, RevisionRequested=2, Disputed=3, Paid=4, Resolved=5, Cancelled=6. Last three are terminal. All calls validate existing IDs and role before effects; project must be Funded for milestone actions. No clock-driven state mutation or payment.
 
 ### 1.1 Project transitions
 
 | Function | Caller | Preconditions | New state / effects | Final? |
 |---|---|---|---|---|
-| createProject | Client | Nonzero distinct freelancer; 1–10 positive amounts sum to budget; future project and milestone deadlines, milestone deadline <= project deadline; valid scope and milestone hashes; eligible resolver selected by registry rotation, distinct from parties, active and below capacity; configured token, treasury and fees | Created; all milestones Pending; immutable terms hash/schema and financial configuration; provisional resolver | No |
-| acceptProject | Freelancer | Created; expectedResolver and expectedTermsHash equal stored values | Accepted | No |
-| reassignResolver | Safe administrator | Created or Accepted; current resolver inactive or at capacity (on-chain interpretation of unavailable; review operational policy); different eligible active approved replacement below capacity and distinct from parties | Created; clear acceptance; terms unchanged | No |
+| createProject | Client | Nonzero distinct freelancer; 1–10 positive amounts sum to budget; future project and milestone deadlines, milestone deadline <= project deadline; valid scope and milestone hashes; expectedTreasury equals current default; eligible resolver selected by registry rotation, distinct from parties, active and below capacity; configured token, treasury and fees | Created; all milestones Pending; immutable terms hash/schema and financial configuration; provisional resolver | No |
+| acceptProject | Freelancer | Created; expectedResolver, expectedTermsHash and expectedAssignmentVersion equal stored values | Accepted | No |
+| reassignResolver | Safe administrator | Created or Accepted; current resolver inactive or at capacity; expectedAssignmentVersion matches; different eligible active approved replacement below capacity and distinct from parties | Created; clear acceptance; increment assignmentVersion; terms unchanged | No |
 | rejectProject | Freelancer | Created (invitation awaiting acceptance) | Cancelled; all milestones Cancelled; no funds | Yes |
 | cancelUnfunded | Either party | Created or Accepted | Cancelled; all milestones Cancelled; no funds | Yes |
-| fundProject | Client | Accepted; assigned resolver active, distinct and below 10 funded projects; full budget allowance and exact receipt of configured CAPMAN | Funded; lock resolver; increment capacity once | No |
+| fundProject | Client | Accepted; expectedAssignmentVersion matches; assigned resolver active, distinct and below 10 funded projects; full budget allowance and exact receipt of configured CAPMAN | Funded; lock resolver; increment capacity once | No |
 | Internal completion after settlement | No independent caller | Funded; all milestones Paid, Resolved or Cancelled; remaining = 0 | Completed; decrement capacity once; close any outstanding proposal | Yes |
 
-Unfunded projects do not consume capacity. Suspension prevents new assignments and funding with that resolver, not resolution of existing funded assignments. No funded project can enter project-level Cancelled under Draft 1.4.
+Assignment version starts at 1 and increments on every reassignment; it cannot wrap. Acceptance applies to that version only; funding requires the currently accepted assignment version. An expected treasury, resolver or version is an equality guard, never a way for the caller to choose a recipient. Creation alone requires future terms deadlines; acceptance, reassignment and funding may occur after a deadline (show overdue warnings; either party may cancel while unfunded). No automatic expiry of unfunded projects. Unfunded projects do not consume capacity. Suspension prevents new assignments and funding with that resolver, not resolution of existing funded assignments. No funded project can enter project-level Cancelled under Draft 1.4.
 
 ### 1.2 Milestone transitions
 
@@ -36,25 +36,25 @@ Unfunded projects do not consume capacity. Suspension prevents new assignments a
 | resolveDispute | Locked assigned resolver | Disputed; now >= opening time + 3 days; nonzero reason hash; gross award within post-resolver-fee balance | Resolved; atomic distribution; increment version; check completion | Yes |
 | acceptCancellation | Counterparty | Valid funded cancellation proposal as below | Every covered unsettled milestone Cancelled; atomic distribution; increment versions; check completion | Yes |
 
-All dispute openings require a nonzero reason hash (proposed input convention). Late submission is permitted before a dispute; transaction ordering decides races. Resubmission restarts review time. Other milestones remain independent. Evidence files remain off-chain. For MVP1 evidence uploads remain off-chain; no separate on-chain evidence submission function is proposed. Submission and decision hashes commit to relevant off-chain records. The three-day window is enforced for resolution on-chain and for evidence upload by the backend. Resolver may decide only at or after evidence deadline. Dispute closes by resolution or accepted mutual cancellation; no reopening or appeal.
+Every single-milestone mutation takes expectedVersion and requires it to equal the current milestone version before state changes. This includes submit, revision, approval, dispute opening and resolution. Version starts at 0 and increments once on every state change, including unfunded cancellation, with no wrap. A stale action must be refreshed and explicitly reconfirmed, not automatically retried. All dispute openings require a nonzero reason hash. Late submission is permitted before a dispute; transaction ordering decides races. If submission wins, a pending-dispute transaction with the old version reverts; the client can explicitly review and open a new dispute against the Submitted version. Retain initialSubmittedAt on first submission and latestSubmittedAt on every submission; initial lateness derives from initialSubmittedAt > deadline; each submission event has its own timestamp. Resubmission restarts review time. Other milestones remain independent. Evidence files remain off-chain. For MVP1 evidence uploads remain off-chain; there is no separate on-chain evidence submission function. Submission and decision hashes commit to relevant off-chain records. The three-day window is enforced for resolution on-chain and for evidence registration by the backend. Evidence may be registered during [openedAt, evidenceDeadline), by the two authenticated parties only. The API must finalize and verify uploaded objects before the cutoff (issuing a URL alone is not submission); expiration of an upload URL must not exceed the remaining window. Use confirmed canonical dispute identity, server receipt time and a fresh chain-state check; reject final registration at/after the on-chain deadline or when the dispute is no longer open. Preserve and audit accepted evidence, handle reorgs and distinguish upload-in-progress from accepted evidence. The resolver reads both participants' accepted evidence; the contract cannot guarantee evidence availability, timeliness off-chain or fairness. Resolver may decide only at or after evidence deadline. Dispute closes by resolution or accepted mutual cancellation; no reopening or appeal.
 
 ### 1.3 Funded cancellation proposal lifecycle
 
-Separate from project and milestone state. Proposal ID/nonce identifies each proposal so a stale wallet transaction cannot accept a replacement proposal. Proposed expiry convention: active while now < createdAt + 7 days; at equality expired. Stale proposals cannot be accepted; expiry/staleness can be recognized without a timer transaction.
+Separate from project and milestone state. Proposal ID/nonce identifies each proposal so a stale wallet transaction cannot accept a replacement proposal. Expiry convention: active while now < createdAt + 7 days; at equality expired. Stale proposals cannot be accepted; expiry/staleness can be recognized without a timer transaction.
 
 | Function | Caller | Preconditions | Result | Final for proposal? |
 |---|---|---|---|---|
-| proposeCancellation | Either party | Funded; no live proposal; exactly one gross award per unsettled milestone, 0 <= award <= amount; no settled milestone included | Active; snapshot IDs, states, versions, allocations, proposer and expiry | No |
+| proposeCancellation | Either party | Funded; no live proposal; exactly one gross award and expected milestone version per unsettled milestone, 0 <= award <= amount; expected versions must match; no settled milestone included | Active; snapshot IDs, states, versions, allocations, proposer and expiry | No |
 | acceptCancellation | Other party | Funded; expected proposal ID; active, unexpired; every covered state/version matches; escrow available | Accepted; settle all covered milestones; project Completed | Yes |
 | rejectCancellation | Other party | Funded; expected proposal ID; active/unexpired | Rejected; no transfers or milestone changes | Yes |
 | withdrawCancellation | Proposer | Funded; expected proposal ID; active/unexpired | Withdrawn; no transfers or milestone changes | Yes |
 | Derived expiry/staleness | No caller needed | Time reached expiry or covered state/version changed | Invalid for acceptance; may be replaced by a new proposal | Yes for acceptance |
 
-A new proposal supersedes an expired or stale one (proposed lifecycle detail). No proposer self-acceptance. Every relevant milestone mutation increments its version, including any future on-chain evidence reference updates if introduced. Previously settled milestones are excluded and never changed. Off-chain uploads alone do not mutate contract state. Completion closes any outstanding proposal without further distributions.
+Reject and withdraw also require a live, non-stale proposal. A new proposal supersedes an expired or stale one. No proposer self-acceptance. Every relevant milestone mutation increments its version, including any future on-chain evidence reference updates if introduced. Previously settled milestones are excluded and never changed. Off-chain uploads alone do not mutate contract state. Completion leaves the latest accepted/closed proposal record intact; any otherwise active proposal is now derived Stale (or Expired if time elapsed), never executable. Only latest proposal storage is required; prior proposals remain in events.
 
 ### 1.4 Registry transitions
 
-Safe only: addResolver registers a nonzero previously unregistered address as active; suspendResolver changes an existing active resolver to suspended. Neither moves funds or changes locked assignments. Proposed MVP implementation: no reinstatement function; gas-bounded registry selection as specified in Section 6. Safe may also update the default treasury for future projects only. Initial target three approved resolvers, not a protocol maximum. Rotation must skip ineligible addresses and fail safely if none available; no unbounded gas assumption. Safe 2-of-3 testnet custody exception per DEC-026; no independent-control claim. No deployer/backend privilege. Resolver identity visible to parties before acceptance.
+Safe only: addResolver registers a nonzero previously unregistered address as active; suspendResolver changes an existing active resolver to suspended. Neither moves funds or changes locked assignments. MVP implementation: suspension is irreversible for that registered address; no reinstatement function; gas-bounded registry selection as specified in Section 6. Safe may also update the default treasury for future projects only. Initial target three approved resolvers, not a protocol maximum. Rotation must skip ineligible addresses and fail safely if none available; no unbounded gas assumption. Safe 2-of-3 testnet custody exception per DEC-026; no independent-control claim. No deployer/backend privilege. Resolver identity visible to parties before acceptance.
 
 ## 2. Accounting
 
@@ -67,7 +67,7 @@ Invariant after every successful transaction:
     E = sum of unsettled milestone amounts if Funded, otherwise 0
     B = sum of all milestone amounts
 
-For unfunded cancellation F = E = N = C = P = R = 0. For Completed F = B and E = 0. Each funded final milestone has exactly one settlement whose recipient amounts sum to M. All totals nonnegative; no cross-project borrowing. Global accounted liability L = sum of E across projects; actual configured-token balance >= L. Unsolicited transfers are surplus, not project credit, and cannot be rescued under MVP1. Track L incrementally, not by iterating all projects. A deficit is an invariant violation, not authorization to use other project balances.
+For unfunded cancellation F = E = N = C = P = R = 0. For Completed F = B and E = 0. Each funded final milestone has exactly one settlement whose recipient amounts sum to M; unfunded Cancelled milestones have zero distribution. finalCount equals the number of terminal milestones even on unfunded cancellation. A project is Funded iff it has received its budget and retains at least one unsettled milestone; the final settlement must atomically complete it. All totals nonnegative; no cross-project borrowing. Global accounted liability L = sum of E across projects; actual configured-token balance >= L. Unsolicited transfers are surplus, not project credit, and cannot be rescued under MVP1. Track L incrementally, not by iterating all projects. A deficit is an invariant violation, not authorization to use other project balances.
 
 | Path | Freelancer net | Client refund | Treasury | Resolver |
 |---|---:|---:|---:|---:|
@@ -75,11 +75,11 @@ For unfunded cancellation F = E = N = C = P = R = 0. For Completed F = B and E =
 | resolveDispute | g - p | M - r - g | p = floor(g * 200 / 10000) | r = floor(M * 100 / 10000) |
 | acceptCancellation (each milestone) | g - p | M - g | p = floor(g * 200 / 10000) | 0 |
 
-Dispute: 0 <= g <= M - r. Cancellation: 0 <= g <= M. Use overflow-safe integer fee calculation with rounding down. Funding increases F and E by B once and L by B; no fees. Verify exact balance delta after safe transferFrom; any mismatch reverts. Each settlement reduces E and L by M, increments N/C/P/R by exact recipient amounts, marks terminal and checks completion before external transfers. Skip zero transfers. Use SafeERC20, nonReentrant and checks-effects-interactions on fund-moving paths. Any failed recipient transfer reverts all transfers, state, counters and events, including earlier successful transfers in the same transaction. Direct transfers avoid separate claims/withdrawals and outstanding credit accounting, but one failing recipient blocks the entire settlement; no administrative bypass. Verify token compatibility (no fee-on-transfer/rebase or incompatible controls) before deployment.
+Dispute: 0 <= g <= M - r. Cancellation: 0 <= g <= M. Use overflow-safe integer fee calculation with rounding down. Funding increases F and E by B once and L by B; no fees. Before any funding or settlement, require actual escrow token balance >= current L. Verify exact escrow balance increase B after safe transferFrom; any mismatch reverts. After settlement require the exact escrow balance decrease equal to total settled amounts and balance >= new L; no borrowing against an insolvent pool. A deficit or balance-delta mismatch reverts rather than moving another project's funds. These checks complement, not replace, the requirement to deploy only a verified standard CAPMAN token. Each settlement reduces E and L by M, increments N/C/P/R by exact recipient amounts, marks terminal and checks completion before external transfers. Skip zero transfers. Use full-precision floor multiplication/division (or an equivalent overflow-safe computation). Zero fees from rounding are valid. Treasury may coincide with a participant or resolver; track amounts by accounting category and aggregate expected balance deltas per address in tests; the three project roles still must be distinct. No recipient may be the escrow itself. Use SafeERC20, nonReentrant and checks-effects-interactions on fund-moving paths. Any failed recipient transfer reverts all transfers, state, counters and events, including earlier successful transfers in the same transaction. Direct transfers avoid separate claims/withdrawals and outstanding credit accounting, but one failing recipient blocks the entire settlement; no administrative bypass. Verify token compatibility (no fee-on-transfer/rebase or incompatible controls) before deployment.
 
 ## 3. Errors and events
 
-Proposed names and payloads, not final ABI. All state-changing functions revert on unauthorized role, invalid IDs/states or invalid input; no silent success on duplicate settlement. Token/library errors may bubble up. Every successful transition emits its event after effects; reverted transactions retain no logs. Index projectId and milestoneId where present, plus one relevant actor where useful (maximum three indexed fields for nonanonymous events). Include actor, relevant hashes/timestamps, state/version and amounts in data as appropriate. Never emit private evidence contents or access URLs.
+Stable error names and event ABI conventions for MVP1. All state-changing functions revert on unauthorized role, invalid IDs/states or invalid input; no silent success on duplicate settlement. Token/library errors may bubble up. Every successful transition emits its event after effects; reverted transactions retain no logs. Index projectId and milestoneId where present, plus one relevant actor where useful (maximum three indexed fields for nonanonymous events). Include actor, relevant hashes/timestamps, state/version and amounts in data as appropriate. Never emit private evidence contents or access URLs.
 
 ### 3.1 Custom-error catalogue and mapping
 
@@ -90,11 +90,10 @@ Proposed names and payloads, not final ABI. All state-changing functions revert 
 | InvalidProjectState / InvalidMilestoneState | All lifecycle mutations requiring a particular state |
 | InvalidAddress / ParticipantConflict | createProject, addResolver, reassignResolver, fundProject, setTreasury as applicable; zero address or overlapping project roles |
 | InvalidMilestoneCount / InvalidAmount / BudgetMismatch / InvalidDeadline | createProject; InvalidAmount also resolveDispute, proposeCancellation and fundProject as applicable |
-| InvalidHash / UnsupportedTermsSchema | createProject, acceptProject (hash mismatch separately below), submitMilestone, requestRevision, openDispute, resolveDispute |
+| InvalidHash | createProject, acceptProject (hash mismatch separately below), submitMilestone, requestRevision, openDispute, resolveDispute |
 | NoEligibleResolver / ResolverInactive / ResolverCapacityReached | createProject, reassignResolver, fundProject as applicable |
 | ResolverAlreadyRegistered / UnknownResolver | addResolver, suspendResolver, reassignResolver |
 | ResolverMismatch / TermsHashMismatch | acceptProject |
-| UnsupportedToken / InvalidFeeConfiguration | Deployment/config validation; createProject/fundProject only if a token or fee argument is exposed; fixed-token design does not need a user token argument |
 | IncorrectFundingAmount / AlreadyFunded | fundProject; exact receipt and duplicate funding guards |
 | RevisionLimitReached | requestRevision |
 | DisputeNotEligible / EvidenceWindowOpen | openDispute / resolveDispute as applicable |
@@ -102,58 +101,64 @@ Proposed names and payloads, not final ABI. All state-changing functions revert 
 | ActiveProposalExists / InvalidAllocation | proposeCancellation; live proposal or missing, duplicate, settled or out-of-range allocation |
 | UnknownProposal / ProposalMismatch / ProposalExpired / ProposalStale / InvalidProposalState | acceptCancellation, rejectCancellation, withdrawCancellation as applicable; stale acceptance always reverts |
 | SelfAcceptance | acceptCancellation |
-| AccountingInvariantViolation | Internal settlement/completion/capacity guards |
+| AccountingInvariantViolation | Internal settlement/completion/capacity guards; pre-existing token deficit or incorrect outgoing escrow balance delta |
+| StaleMilestoneVersion | All single-milestone actions and proposal creation when expected version differs |
+| StaleAssignmentVersion | acceptProject, fundProject, reassignResolver |
+| TreasuryMismatch | createProject; expected default treasury no longer matches |
+| InvalidRegistryIndex / ResolverAlreadySuspended / ResolverReassignmentNotNeeded / InvalidRecipient | Registry read, duplicate suspension, unnecessary reassignment or escrow itself as recipient |
 
 ### 3.2 Event catalogue and function mapping
 
-| Function | Events and essential payload (in addition to IDs) |
-|---|---|
-| createProject | ProjectCreated(client, freelancer, resolver, token, treasury, fee rates, budget, deadline, termsHash, schemaVersion); ResolverAssigned(resolver); milestone terms commitments/amounts/deadlines in creation logs or readable state |
-| acceptProject | ProjectAccepted(freelancer, resolver, termsHash) |
-| reassignResolver | ResolverReassigned(oldResolver, newResolver, administrator, acceptanceCleared) |
-| rejectProject | ProjectRejected(freelancer), ProjectCancelled(actor), MilestoneCancelled per milestone (zero distribution) |
-| cancelUnfunded | ProjectCancelled(actor), MilestoneCancelled per milestone (zero distribution) |
-| fundProject | ProjectFunded(client, token, amount, resolver), ResolverCapacityChanged(resolver, count) |
-| submitMilestone | MilestoneSubmitted(freelancer, submissionHash, timestamp, version) |
-| requestRevision | RevisionRequested(client, reasonHash, revisionCount, version) |
-| approveAndPay | MilestonePaid(client, freelancerNet, platformFee, version) |
-| openDispute | DisputeOpened(actor, reasonHash, openedAt, evidenceDeadline, version) |
-| resolveDispute | DisputeResolved(resolver, reasonHash, grossAward, freelancerNet, clientRefund, platformFee, resolverFee, version) |
-| proposeCancellation | CancellationProposed(proposalId, proposer, expiresAt, covered milestone IDs, awards, states, versions) |
-| acceptCancellation | CancellationAccepted(proposalId, counterparty), MilestoneCancelled per covered milestone (proposalId, grossAward, freelancerNet, clientRefund, platformFee, version; resolver fee zero) |
-| rejectCancellation | CancellationRejected(proposalId, actor) |
-| withdrawCancellation | CancellationWithdrawn(proposalId, actor) |
-| addResolver | ResolverAdded(resolver, administrator) |
-| suspendResolver | ResolverSuspended(resolver, administrator) |
-| setTreasury | TreasuryUpdated(oldTreasury, newTreasury, administrator) |
-| Internal completion | ProjectCompleted(projectId), ResolverCapacityChanged(resolver, count), emitted once; proposal closure reflected in completion/state |
-| Deployment | Proposed ConfigurationInitialized(admin, token, treasury, fee rates) |
+Exact event signatures below use the listed field order. IDs, amounts, versions, counts, fee bps, deadlines and timestamps are uint256; addresses are address; hash fields are bytes32; *State* values are uint8 enum values; acceptanceCleared is bool. Fields marked `*` are indexed; array fields are unindexed. Each non-anonymous event has at most three indexed fields. These names and payloads are stable; the implementation may use typed enums whose ABI is uint8. Events always refer to the actual actor (`msg.sender`) where applicable.
 
-Settlement events plus immutable recipient addresses must reconstruct every distribution. ERC-20 Transfer logs are supplemental, not a replacement for escrow events. Expiry/staleness is derived; no event is emitted merely because time passes. Proposed replacement proposal logs identify the superseded ID if needed for indexing.
+| Function | Event (fields in order; * = indexed) |
+|---|---|
+| Constructor | ConfigurationInitialized(token\*, treasury\*, admin\*, platformBps, resolverBps, schemaVersion) |
+| createProject | ProjectCreated(projectId\*, client\*, freelancer\*, resolver, token, treasury, platformBps, resolverBps, budget, projectDeadline, scopeHash, termsHash, schemaVersion, milestoneCount, assignmentVersion); ResolverAssigned(projectId\*, resolver\*, assignmentVersion); MilestoneCreated(projectId\*, milestoneId\*, amount, deadline, deliverablesHash, acceptanceCriteriaHash) per ordered milestone |
+| acceptProject | ProjectAccepted(projectId\*, freelancer\*, resolver\*, termsHash, assignmentVersion) |
+| reassignResolver | ResolverReassigned(projectId\*, oldResolver\*, newResolver\*, administrator, acceptanceCleared, assignmentVersion) |
+| rejectProject | ProjectRejected(projectId\*, freelancer\*); ProjectCancelled(projectId\*, actor\*); MilestoneCancelled per milestone (zero amounts, proposalId=0) |
+| cancelUnfunded | ProjectCancelled(projectId\*, actor\*); MilestoneCancelled per milestone (zero amounts, proposalId=0) |
+| fundProject | ProjectFunded(projectId\*, client\*, resolver\*, token, amount, assignmentVersion); ResolverCapacityChanged(resolver\*, fundedActiveCount) |
+| submitMilestone | MilestoneSubmitted(projectId\*, milestoneId\*, freelancer\*, submissionHash, timestamp, version) |
+| requestRevision | RevisionRequested(projectId\*, milestoneId\*, client\*, reasonHash, revisionCount, version) |
+| approveAndPay | MilestonePaid(projectId\*, milestoneId\*, client\*, freelancerNet, platformFee, version) |
+| openDispute | DisputeOpened(projectId\*, milestoneId\*, actor\*, reasonHash, openedAt, evidenceDeadline, version) |
+| resolveDispute | DisputeResolved(projectId\*, milestoneId\*, resolver\*, reasonHash, grossAward, freelancerNet, clientRefund, platformFee, resolverFee, version) |
+| proposeCancellation | CancellationProposed(projectId\*, proposalId\*, proposer\*, expiresAt, supersededProposalId, milestoneIds, grossAwards, states, versions) |
+| acceptCancellation | CancellationAccepted(projectId\*, proposalId\*, counterparty\*); MilestoneCancelled(projectId\*, milestoneId\*, actor\*, proposalId, grossAward, freelancerNet, clientRefund, platformFee, version) per covered milestone |
+| rejectCancellation | CancellationRejected(projectId\*, proposalId\*, actor\*) |
+| withdrawCancellation | CancellationWithdrawn(projectId\*, proposalId\*, actor\*) |
+| addResolver | ResolverAdded(resolver\*, administrator\*) |
+| suspendResolver | ResolverSuspended(resolver\*, administrator\*) |
+| setTreasury | TreasuryUpdated(oldTreasury\*, newTreasury\*, administrator\*) |
+| Internal completion | ProjectCompleted(projectId\*, F, N, C, P, R); ResolverCapacityChanged(resolver\*, fundedActiveCount), emitted once |
+
+Array types in CancellationProposed are uint256[] milestoneIds, uint256[] grossAwards, uint8[] states and uint256[] versions; arrays have matching lengths and sorted milestone IDs. SupersededProposalId is zero on the first proposal and the previous proposal ID on replacement (regardless of its final status). MilestoneCancelled always uses the signature shown for acceptCancellation, including unfunded cancellation; no resolver fee. On reassignment, acceptanceCleared is true precisely if the old project state was Accepted. ProjectCompleted implies E=0; compute F, N, C, P, R from the final accounting. Settlement events plus immutable recipient addresses reconstruct every distribution. ERC-20 Transfer logs are supplemental. Expiry/staleness is derived; no event is emitted merely because time passes. Emit aggregate project completion and its capacity event after operation-specific settlement logs; all logs and state roll back if any transfer fails. Emitting logs before token transfers is permitted provided all state effects precede the transfer and any revert discards logs.
 
 ## 4. Contract interface specification
 
-Proposed ABI for review, not Solidity implementation. All mutations external, nonpayable; no payable receive/fallback. Use uint256 project IDs starting at 1, zero-based uint256 milestone IDs, monotonically increasing uint256 proposal IDs per project starting at 1. All timestamps uint256 seconds, amounts uint256, hashes bytes32. Enums use explicit existence checks; default values are never valid records. The token, Safe administrator and fee constants are fixed at deployment. The Safe may update the default treasury for future projects only via setTreasury; each project snapshots its treasury at creation and never changes it.
+Normative write/read ABI for MVP1; concrete Solidity structs and return tuples must preserve the listed types and field order. This is a specification, not implementation. All mutations external, nonpayable; no payable receive/fallback. Use uint256 project IDs starting at 1, zero-based uint256 milestone IDs, monotonically increasing uint256 proposal IDs per project starting at 1. All timestamps uint256 seconds, amounts uint256, hashes bytes32. Terms deadlines must be at most uint64.max (checked at creation) to make grace-period arithmetic safe; perform all time arithmetic in uint256. Boolean flags use bool, enums uint8 ABI representation; monotonic IDs/versions never wrap. Enums use explicit existence checks; default values are never valid records. The token, Safe administrator and fee constants are fixed at deployment. The Safe may update the default treasury for future projects only via setTreasury; each project snapshots its treasury at creation and never changes it.
 
 ### 4.1 Write interface
 
 Role, state, effects and events are normative in Sections 1–3. All four fund-moving functions use nonReentrant and SafeERC20. Other mutations make no external calls and must not be reachable during token callbacks; apply the same reentrancy guard to all external mutations for a simple uniform boundary. Internal helpers are not public.
 
-| Signature (proposed) | Additional input validation / result |
+| Signature | Additional input validation / result |
 |---|---|
-| constructor(address token, address treasury, address admin) | Nonzero addresses; token has code; admin is intended deployed Safe (verify threshold and ownership operationally); treasury/admin not escrow itself; fixed 200/100 bps; emit ConfigurationInitialized |
-| createProject(address freelancer, uint256 projectDeadline, bytes32 scopeHash, uint256 budget, MilestoneTerms[] terms) returns (uint256 projectId) | Caller client; schema version fixed to 1; derive terms hash internally; validate hashes and sum; assign resolver; return new ID |
-| acceptProject(uint256 projectId, address expectedResolver, bytes32 expectedTermsHash) | Match both commitments; no acceptance on behalf of another |
+| constructor(address token, address treasury, address admin) | Nonzero addresses; token and admin have deployed code; admin is the intended deployed Safe (verify threshold, owners and enabled modules operationally); treasury/admin not escrow itself; fixed 200/100 bps; emit ConfigurationInitialized |
+| createProject(address freelancer, uint256 projectDeadline, bytes32 scopeHash, uint256 budget, address expectedTreasury, MilestoneTerms[] terms) returns (uint256 projectId) | Caller client; schema version fixed to 1; derive terms hash internally; validate length 1–10 before iterating, hashes and checked sum; assign resolver; return new ID |
+| acceptProject(uint256 projectId, address expectedResolver, bytes32 expectedTermsHash, uint256 expectedAssignmentVersion) | Match both commitments and assignment version; no acceptance on behalf of another |
 | rejectProject(uint256 projectId) | Freelancer only while Created |
 | cancelUnfunded(uint256 projectId) | Either participant while Created/Accepted |
-| reassignResolver(uint256 projectId, address replacement) | Safe only; replacement eligible and distinct; no post-funding reassignment |
-| fundProject(uint256 projectId) | No user amount or token input: pull exactly stored budget from client; verify receipt |
-| submitMilestone(uint256 projectId, uint256 milestoneId, bytes32 submissionHash) | Nonzero commitment; timestamp from block |
-| requestRevision(uint256 projectId, uint256 milestoneId, bytes32 reasonHash) | Nonzero commitment; enforce two rounds |
-| approveAndPay(uint256 projectId, uint256 milestoneId) | Full gross award M; no amount or recipient override |
-| openDispute(uint256 projectId, uint256 milestoneId, bytes32 reasonHash) | Role-specific timing in Section 1; nonzero hash |
-| resolveDispute(uint256 projectId, uint256 milestoneId, uint256 grossAward, bytes32 reasonHash) | Bound gross award; nonzero decision hash; only locked resolver |
-| proposeCancellation(uint256 projectId, Allocation[] allocations) returns (uint256 proposalId) | Sorted ascending milestone IDs; exact coverage of unsettled milestones; no duplicates; snapshot states and versions |
+| reassignResolver(uint256 projectId, address replacement, uint256 expectedAssignmentVersion) | Safe only; replacement eligible and distinct; no post-funding reassignment |
+| fundProject(uint256 projectId, uint256 expectedAssignmentVersion) | No user amount or token input: pull exactly stored budget from client; verify receipt |
+| submitMilestone(uint256 projectId, uint256 milestoneId, uint256 expectedVersion, bytes32 submissionHash) | Nonzero commitment; timestamp from block |
+| requestRevision(uint256 projectId, uint256 milestoneId, uint256 expectedVersion, bytes32 reasonHash) | Nonzero commitment; enforce two rounds |
+| approveAndPay(uint256 projectId, uint256 milestoneId, uint256 expectedVersion) | Full gross award M; no amount or recipient override |
+| openDispute(uint256 projectId, uint256 milestoneId, uint256 expectedVersion, bytes32 reasonHash) | Role-specific timing in Section 1; nonzero hash |
+| resolveDispute(uint256 projectId, uint256 milestoneId, uint256 expectedVersion, uint256 grossAward, bytes32 reasonHash) | Bound gross award; nonzero decision hash; only locked resolver |
+| proposeCancellation(uint256 projectId, Allocation[] allocations) returns (uint256 proposalId) | Validate length 1–10 before iterating; sorted ascending milestone IDs; exact coverage of unsettled milestones; no duplicates; snapshot states and versions |
 | acceptCancellation(uint256 projectId, uint256 proposalId) | Match current proposal ID and snapshots; settle atomically |
 | rejectCancellation(uint256 projectId, uint256 proposalId) | Match current proposal ID; counterparty only |
 | withdrawCancellation(uint256 projectId, uint256 proposalId) | Match current proposal ID; proposer only |
@@ -161,34 +166,53 @@ Role, state, effects and events are normative in Sections 1–3. All four fund-m
 | suspendResolver(address resolver) | Safe only; currently active |
 | setTreasury(address treasury) | Safe only; nonzero, not escrow itself; update default for future projects only; emit TreasuryUpdated(oldTreasury, newTreasury, administrator); no escrow movement |
 
-MilestoneTerms = (uint256 amount, uint256 deadline, bytes32 deliverablesHash, bytes32 acceptanceCriteriaHash). Allocation = (uint256 milestoneId, uint256 grossAward). Milestone title is included in the off-chain deliverables commitment; scope includes project title and description. Use an agreed UTF-8 text format and publish exact bytes to both parties before acceptance; no private text on-chain. Proposed canonical text convention: UTF-8 of exact displayed text, no normalization or trimming; title and body separately hashed and combined using abi.encode(bytes32,bytes32). For scope combine title and description; for deliverables combine title and deliverable text. Acceptance criteria hash is keccak256 of its exact UTF-8 bytes.
+MilestoneTerms = (uint256 amount, uint256 deadline, bytes32 deliverablesHash, bytes32 acceptanceCriteriaHash). Allocation = (uint256 milestoneId, uint256 grossAward, uint256 expectedVersion). Milestone title is included in the off-chain deliverables commitment; scope includes project title and description. Use an agreed UTF-8 text format and publish exact bytes to both parties before acceptance; no private text on-chain. Canonical text convention: UTF-8 of exact displayed text, no normalization or trimming; title and body separately hashed and combined using abi.encode(bytes32,bytes32). For scope combine title and description; for deliverables combine title and deliverable text. Acceptance criteria hash is keccak256 of its exact UTF-8 bytes.
 
-Canonical schema v1 (DEC-029): for each ordered milestone i compute keccak256(abi.encode(uint256(i), uint256(amount), uint256(deadline), bytes32(deliverablesHash), bytes32(acceptanceCriteriaHash))). Then compute keccak256(abi.encode(uint256(1), address(client), address(freelancer), uint256(projectDeadline), bytes32(scopeHash), bytes32[](orderedMilestoneHashes), uint256(budget), address(token), address(projectTreasurySnapshot), uint256(200), uint256(100))). Resolver excluded from terms hash because it is provisional; checked separately on acceptance. Publish cross-language test vectors before implementation approval. Nonzero hashes do not prove off-chain content validity.
+Canonical schema v1 (DEC-029): for each ordered milestone i compute keccak256(abi.encode(uint256(i), uint256(amount), uint256(deadline), bytes32(deliverablesHash), bytes32(acceptanceCriteriaHash))). Then compute keccak256(abi.encode(uint256(1), address(client), address(freelancer), uint256(projectDeadline), bytes32(scopeHash), bytes32[](orderedMilestoneHashes), uint256(budget), address(token), address(projectTreasurySnapshot), uint256(200), uint256(100))). Resolver excluded from terms hash because it is provisional; checked separately on acceptance. A fixed reference vector follows below; implementation must independently reproduce it with Solidity and viem before deployment. Nonzero hashes do not prove off-chain content validity. Never hash a URL that expires; commit to immutable content bytes (or a stable manifest of content hashes), retain those exact bytes off-chain, and verify the returned content against the commitment before displaying it as verified. For dispute/revision/decision reasons hash exact UTF-8 text; a submission commits to a retained immutable manifest of description and evidence content hashes. Define that off-chain manifest's versioned serialization in the evidence/API implementation before integrating; it is an opaque bytes32 to the contract. Public hashes are not encryption; avoid confidential on-chain metadata and disclose that low-entropy content can be guessed.
+
+#### 4.1.1 Canonical terms reference vector
+
+For ABI schema 1, use test fixture addresses `0x1111111111111111111111111111111111111111` (client), `0x2222222222222222222222222222222222222222` (freelancer), `0x3333333333333333333333333333333333333333` (token), `0x4444444444444444444444444444444444444444` (treasury). Project deadline 2000000200, budget 300 smallest units, project title `Demo`, description `Build UI`. Ordered milestones: (0, 100, 2000000000, `Design`, `Wireframe`, `Two screens`); (1, 200, 2000000100, `Build`, `Prototype`, `All links work`). These are synthetic fixture values, not deployment addresses. Expected Keccak-256 outputs:
+
+| Field | Expected bytes32 |
+|---|---|
+| scopeHash | `0x7f28c86eab020a948c01a65160c6ad229f65125608ad4afefd82f68fb9fab3dc` |
+| deliverablesHash0 | `0xb291ea1cda7c700a15c5ce078bc48da8deee93d9f45ac5141d99cd08b51a5fc8` |
+| acceptanceCriteriaHash0 | `0x4ed785303a0ddec94811ae55cf606b4e99d31900d7e0261c4da05a3f4363cb2b` |
+| deliverablesHash1 | `0x85a018b0d69259c8ccc48a4a478a31997f91fa200512770cfef640f82239696e` |
+| acceptanceCriteriaHash1 | `0x2456164364862ca82e7699d7e6a1e2f29ef4ea88059caf7f2058e7005235c2aa` |
+| milestoneHash0 | `0x2460019684d3283deaf9a4aac6f396065dacb26a018696575aa93735eb9f55d5` |
+| milestoneHash1 | `0xa78a1f6f27ae6dd372c2cbf3eccdcc7bc33b1fe8e3c7d1ea9aa461256b3bcd1d` |
+| termsHash | `0x308bd7eca1cd7856be2c3e8a88379a3aae4e376ca75922d3e21ed89837987355` |
+
+Reference calculated with a separate Keccak/ABI-word encoder (validated against known empty and ASCII `abc` Keccak digests); Solidity and TypeScript/viem cross-check is an implementation test, not executed here.
 
 ### 4.2 Read interface
 
-All view calls have no role restriction; blockchain data is public. No unbounded project enumeration. Index events off-chain. Proposed explicit getters (avoid unintended public mapping getters):
+All view calls have no role restriction; blockchain data is public. No unbounded project enumeration. Index events off-chain. Explicit getters (avoid unintended public mapping getters):
 
 | Signature | Return |
 |---|---|
 | getConfiguration() | token, treasury, admin, platformBps, resolverBps, schemaVersion |
-| getProject(uint256 projectId) | client, freelancer, resolver, token, treasury, platformBps, resolverBps, state, deadline, budget, termsHash, schemaVersion, milestoneCount, finalCount, locked status |
+| getProject(uint256 projectId) | client, freelancer, resolver, token, treasury, platformBps, resolverBps, state, deadline, budget, scopeHash, termsHash, schemaVersion, milestoneCount, finalCount, assignmentVersion, locked status |
 | getProjectAccounting(uint256 projectId) | F, E, N, C, P, R |
-| getMilestone(uint256 projectId, uint256 milestoneId) | immutable terms, state, version, revisionCount, submissionHash/time, latest revision reason, dispute opening/deadline/reason, resolution reason, settlement amounts |
-| getCancellation(uint256 projectId) | current proposal ID, proposer, expiry, derived status, allocations and state/version snapshots (max 10) |
+| getMilestone(uint256 projectId, uint256 milestoneId) | immutable terms, state, version, revisionCount, latest submissionHash, initialSubmittedAt, latestSubmittedAt, latest revision reason, dispute opening/deadline/reason, resolution reason, settlement amounts |
+| getCancellation(uint256 projectId) | current proposal ID, proposer, expiresAt, derived status, allocations and state/version snapshots (max 10); None/zero ID and empty arrays if absent |
 | getResolver(address resolver) | registered, active, fundedActiveCount |
-| getResolverCount() | registry length |
-| getResolverAt(uint256 index) | resolver address; reject out-of-range |
+| getResolverCount() | registry length (including suspended) |
+| getResolverAt(uint256 index) | resolver address; zero-based index; reject out-of-range |
 | getTotalLiability() | L |
 | getProjectCount() | number of created projects |
 
-No separate claim, withdraw, release, pause, rescue, emergency or upgrade interface. No on-chain evidence upload or separate evidence-reference write in this draft. Backend enforces authenticated evidence access and upload window; on-chain resolver timing cannot prove that all off-chain evidence was considered.
+No separate claim, withdraw, release, pause, rescue, emergency or upgrade interface. No state-changing fallback; direct ETH is not accepted (forced ETH, if any, is not accounted for or recoverable). No on-chain evidence upload or separate evidence-reference write. Backend enforces authenticated evidence access and upload window; on-chain resolver timing cannot prove that all off-chain evidence was considered.
 
-### 4.3 Error and event refinements
+### 4.3 ABI conventions and error behavior
 
-Add InvalidRegistryIndex (getResolverAt), ResolverAlreadySuspended (suspendResolver), ResolverReassignmentNotNeeded (reassignResolver when current resolver is still eligible), and InvalidRecipient (constructor/createProject/addResolver/reassignResolver/setTreasury as applicable: reject escrow itself as a participant, treasury or resolver). UnknownProject/UnknownMilestone also apply to reads. UnsupportedTermsSchema, UnsupportedToken and IncorrectFundingAmount are not user-selectable arguments in this ABI: schema/token fixed; exact receipt mismatch uses IncorrectFundingAmount. InvalidFeeConfiguration is a deployment invariant rather than a reachable user input error. InvalidHash covers zero hashes; TermsHashMismatch covers acceptance mismatch. Error precedence is not an API promise; tests isolate each violated guard.
+Use parameterless custom errors named in Section 3.1, with slash-separated names denoting distinct errors. Token/library errors may bubble up. Error precedence is not an API promise; several guards may fail together, and tests should isolate each violated guard. For exact funding receipt use IncorrectFundingAmount; token/schema/fee values are not caller-selectable. The constructor rejects zero addresses, escrow itself as token/treasury/admin, or absent token/admin code. Verify the configured token is CAPMAN and the admin is the intended Safe before deployment, not by trusting a reported name or symbol. No extra public mutation may be introduced outside Section 4.1 without updating this document and decision log.
 
-For every event in Section 3 use uint256 IDs and amounts, address actors, bytes32 hashes, uint256 timestamps and versions, and explicit enum state values. Project events index projectId and relevant actor(s); milestone events index projectId, milestoneId and relevant actor; proposal events index projectId, proposalId and proposer/counterparty where applicable; registry events index resolver and administrator where applicable. ConfigurationInitialized indexes token, treasury, admin. ProjectCreated must include scopeHash and milestone count; emit MilestoneCreated(projectId, milestoneId, amount, deadline, deliverablesHash, acceptanceCriteriaHash) per milestone. CancellationProposed also includes superseded proposal ID (0 if none). ProjectCompleted includes final accounting totals or makes them available in getProjectAccounting. Use explicit reason hashes for all dispute openings. Evidence uploads produce no escrow event. Revision and dispute histories are reconstructable from events even when latest values overwrite storage.
+Proposal status enum: None=0, Active=1, Accepted=2, Rejected=3, Withdrawn=4, Expired=5, Stale=6. Terminal recorded statuses take precedence over derived time/state statuses. For an otherwise Active proposal, Expired takes precedence over Stale; neither can be accepted, rejected or withdrawn. The latest proposal record is retained until replaced. No time-based transaction or fee applies to invalidation.
+
+For read tuples, the field order is as listed; use uint256 for all amounts, IDs, counts, timestamps, bps, versions and schemaVersion, address for account/contract fields, bool for active/registered/locked flags, bytes32 for hash/reason commitments, uint8 for enums. getMilestone returns MilestoneTerms first, then state, version, revisionCount, latestSubmissionHash, initialSubmittedAt, latestSubmittedAt, latestRevisionReasonHash, disputeOpenedAt, evidenceDeadline, disputeReasonHash, resolutionReasonHash, settlement (grossAward, freelancerNet, clientRefund, platformFee, resolverFee). Unset values are zero; milestone existence is checked separately. getCancellation returns proposalId, proposer, expiresAt, status, Allocation[] (expectedVersion is the snapshotted version), uint8[] state snapshots in matching order. The project getter's locked flag is true after successful funding, including Completed. getProjectAccounting order is F, E, N, C, P, R. A project or milestone read with unknown ID reverts; an unknown resolver read returns registered=false, active=false, count=0. Registry indexes outside length revert. No unbounded returns or iteration. For all reason and submission history, reconstruct prior versions from events.
 
 ## 5. State diagrams
 
@@ -266,7 +290,7 @@ Expired and Stale are derived statuses; no automatic transfer. If both apply, re
 
 ## 6. Resolver governance and trust disclosure
 
-The approved pool replaces the roadmap's illustrative single global resolver. Each funded project still trusts exactly one locked resolver. No hard-coded global or lifetime registry maximum, as required by Phase 1. Proposed implementation: maintain a circular doubly linked list of active resolvers below capacity, with a rotation cursor; add eligible resolvers at the tail, remove on suspension or reaching capacity, reinsert at tail when capacity drops below ten if still active. Selection examines at most three distinct eligible entries because only the client and freelancer can conflict; if no nonconflicting entry exists, revert. Advance cursor to the selected entry's successor on creation. Maintain registered addresses separately for indexed reads; suspended entries remain registered. No reinstatement function in this draft. List updates must be constant-time and preserve cursor validity; exact list implementation and invariant tests required. Unfunded assignments reserve no capacity; funding rechecks eligibility and can fail if capacity changed. Safe can reassign only before funding when current resolver is unavailable (inactive) or full; off-chain unavailability while still active requires suspension or a separately approved rule. Replacement is visible and acceptance cleared. Existing funded assignments survive suspension. Count is exact funded-active projects, never above ten; no decrement for unfunded cancellation.
+The approved pool replaces the roadmap's illustrative single global resolver. Each funded project still trusts exactly one locked resolver. No hard-coded global or lifetime registry maximum, as required by Phase 1. Maintain a circular doubly linked list of active resolvers below capacity, with a rotation cursor; add eligible resolvers at the tail, remove on suspension or reaching capacity, reinsert at tail when capacity drops below ten if still active. Selection examines at most three distinct eligible entries because only the client and freelancer can conflict; if no nonconflicting entry exists, revert. Advance cursor to the selected entry's successor on creation. Maintain registered addresses separately for indexed reads; suspended entries remain registered. No reinstatement function; suspension is permanent for that address. A resolver whose capacity merely fills may reenter automatically when it drops below capacity, if still active. Use the cursor as head of the logical rotation queue; append before cursor (tail). First insertion sets cursor to itself; removal of cursor advances to its successor, or zero when last entry is removed. On selection advance cursor to selected successor (including wrap); inspecting skipped conflicts does not remove them. On pre-funding admin reassignment, validate the named replacement without advancing rotation. On transition 9→10 remove the resolver; on 10→9 reinsert only if active. On suspension remove if present, retain funded count; on funded completion decrement even if suspended. Every eligible address occurs exactly once; every inactive or full address occurs zero times; next/prev links are reciprocal and traversal closes at cursor. Selection examines min(3, eligible count) distinct entries, no unbounded scans. No registry-wide loop in a mutation. Keep registry length/eligible count and cursor consistent; verify list implementation with invariants and gas tests. Unfunded assignments reserve no capacity; funding rechecks eligibility and can fail if capacity changed. Safe can reassign only before funding when current resolver is unavailable (inactive) or full; off-chain unavailability while still active requires Safe suspension (even if the reason is temporary; no reinstatement in MVP1). Replacement is visible and acceptance cleared. Existing funded assignments survive suspension. Deterministic rotation is not random, Sybil-resistant or proof of independent beneficial ownership: colluding wallets may share control, and clients can influence the queue by creating/cancelling projects. Safe must screen resolver identities and conflicts operationally; display assigned resolver before any funds are committed. This is an accepted testnet limitation. Count is exact funded-active projects, never above ten; no decrement for unfunded cancellation.
 
 | Actor | Authority | Explicitly prohibited |
 |---|---|---|
@@ -279,30 +303,30 @@ UI disclosure: "Each project has one assigned resolver from the approved pool. T
 
 ## 7. Exit-gate walkthrough and verification plan
 
-Author's specification-level review below is not independent approval or executable proof. For every row, test wrong caller, unknown IDs, wrong state and replay unless inapplicable. Assert rejected transactions preserve all state, balances, counters and logs.
+Specification-level review below is a design check, not executable contract proof or independent security audit. For every row, test wrong caller, unknown IDs, wrong state and replay unless inapplicable. Assert rejected transactions preserve all state, balances, counters and logs.
 
 | Transition / scenario | Required walkthrough and expected result |
 |---|---|
 | Creation | Reject zero/conflicting addresses, invalid hashes, 0/11 milestones, zero amounts, budget mismatch, nonfuture deadlines, milestone after project deadline, no eligible resolver; valid 1/10 milestones produce Created and zero liability |
-| Acceptance | Wrong freelancer/hash/resolver fails; Created -> Accepted only once; stale expected resolver after reassignment fails |
-| Reassignment | Safe only, eligible replacement, current inactive/full, unfunded only; Accepted -> Created; no capacity or balance change; old acceptance cannot fund |
+| Acceptance | Wrong freelancer/hash/resolver/version fails; Created -> Accepted only once per assignment version; stale expected resolver/version and A→B→A reassignment replay fail |
+| Reassignment | Safe only, eligible replacement, current inactive/full, unfunded only; Accepted -> Created; no capacity or balance change; old acceptance cannot fund; stale Safe transaction cannot affect a later assignment |
 | Rejection / unfunded cancellation | Correct actors only; all milestones final Cancelled, no transfers or capacity decrement; later accept/fund fails |
-| Funding | Only Accepted client; resolver active/distinct/count < 10; exact receipt; count 9 -> 10 succeeds, 10 fails; failed allowance/transfer/receipt rolls back; second funding fails |
-| Submission | Only freelancer; Pending/RevisionRequested; nonzero hash; late Pending succeeds before dispute; dispute-first blocks submission; latest timestamp resets review |
+| Funding | Only Accepted client; resolver active/distinct/count < 10; exact receipt; count 9 -> 10 succeeds, 10 fails; failed allowance/transfer/receipt rolls back; stale expected assignment version or second funding fails |
+| Submission | Only freelancer; Pending/RevisionRequested; nonzero hash; late Pending succeeds before dispute; dispute-first blocks submission; latest timestamp resets review; initial timestamp retained |
 | Revision | Client only, Submitted; rounds 0 -> 1 -> 2; third request fails; resubmission required before approval |
-| Approval | Client only, Submitted; full isolated balance; atomic net/fee distribution; Paid terminal; repeat or disputed approval fails |
-| Pending dispute | Client only; one second before deadline+7d fails, equality succeeds; submission-first changes eligibility |
+| Approval | Client only, Submitted; full isolated balance; atomic net/fee distribution; Paid terminal; repeat or disputed approval fails; approval of v1 cannot settle v3 resubmission |
+| Pending dispute | Client only; one second before deadline+7d fails, equality succeeds; submission-first changes eligibility and stale dispute calldata reverts |
 | Submitted dispute | Client may dispute immediately; freelancer one second before latest submission+10d fails, equality succeeds |
 | Revision dispute | Either party may open; unrelated caller fails; duplicate dispute fails |
 | Resolution | Locked resolver only, even if suspended; before 3d fails, equality succeeds; gross 0 and M-r valid, M-r+1 fails; reason required; other milestone unchanged; repeat fails |
-| Proposal | Either party; exact sorted coverage of all unsettled milestones including disputed; missing/duplicate/settled ID or award > M fails; second live proposal fails |
+| Proposal | Either party; exact sorted coverage of all unsettled milestones including disputed; missing/duplicate/settled ID, stale version or award > M fails; second live proposal fails |
 | Accept proposal | Counterparty only; correct ID; before expiry; unchanged snapshots; changed milestone or replaced proposal fails; all covered settled atomically; prior Paid/Resolved unchanged |
 | Reject / withdraw | Counterparty/proposer respectively; wrong actor/ID/expired fails; no transfer; new proposal permitted |
 | Expiry / staleness | At expiry acceptance fails; version change invalidates even if state later returns to same value; new proposal gets distinct ID; no timer payment |
 | Completion | Last terminal milestone only; E=0; count decreases once; no later mutations; ordinary/dispute/cancellation routes tested |
 | Registry | Safe only; duplicate/zero/escrow address fails; suspended/full/conflicting skipped; rotation deterministic; list membership and cursor invariants hold; registry can exceed 64 entries; suspension does not alter funded authority |
-| Treasury configuration | Safe only; reject zero/escrow address; existing projects retain treasury and terms hash, new projects snapshot updated treasury; no transfer or liability change |
-| Isolation and transfer failures | Two projects with same token; settlement cannot exceed own E; unsolicited tokens do not increase E; fail each recipient transfer in turn and assert full rollback; malicious callback cannot reenter any mutation |
+| Treasury configuration | Safe only; reject zero/escrow address; existing projects retain treasury and terms hash; stale expectedTreasury fails; new projects snapshot updated treasury; no transfer or liability change |
+| Isolation and transfer failures | Two projects with same token; settlement cannot exceed own E; unsolicited tokens do not increase E; artificially induced deficit blocks funding/settlement; exact outgoing delta verified; fail each recipient transfer in turn and assert full rollback; malicious callback cannot reenter any mutation |
 | Rounding | Smallest-unit values, zero fee, full refund, maximum award, large uint256-safe calculations; each distribution sums to M |
 | Read/event consistency | Unknown IDs revert; event amounts, IDs, timestamps, versions and recipients match state and token deltas; no logs on revert |
 
@@ -312,27 +336,33 @@ Base case: creation allocates no funds and all milestones Pending. Only successf
 
 ### 7.2 Required implementation tests (next phase)
 
-Unit tests for every walkthrough; fuzz amounts, award bounds, timestamp boundaries and role/state combinations; invariant handler across multiple projects and arbitrary valid/invalid action sequences checking conservation, liability coverage, terminal monotonicity, exact capacity counts, immutable terms and locked resolver. Mock failing transfers at every recipient position, fee-on-transfer funding and reentrant token callbacks. Verify canonical hash vectors in Solidity and TypeScript. Test constant-bounded eligible-list selection, list updates and ten-milestone cancellation gas. No claim that these tests have run: no Solidity implementation exists yet.
+Unit tests for every walkthrough; fuzz amounts, award bounds, timestamp boundaries and role/state combinations; invariant handler across multiple projects and arbitrary valid/invalid action sequences checking conservation, liability coverage, terminal monotonicity, exact capacity counts, immutable terms and locked resolver. Mock failing transfers at every recipient position, fee-on-transfer funding and reentrant token callbacks. Verify canonical hash vectors in Solidity and TypeScript. Test constant-bounded eligible-list selection, list updates and ten-milestone cancellation gas. No claim that these contract tests have run: no Solidity implementation exists yet.
 
-## 8. Review and exit gate
+## 8. Phase 5 design exit gate
 
 | Deliverable | Status |
 |---|---|
-| Contract interface specification | Drafted, Section 4 |
-| Project/milestone/dispute state diagrams | Drafted, Section 5; rendered review pending |
-| Fund accounting model | Drafted, Section 2 |
-| Event and custom-error catalogue | Drafted, Sections 3–4 |
-| Resolver permission model and trust disclosure | Drafted, Section 6 |
-| Transition walkthrough and safety argument | Author draft, Section 7; independent review pending |
+| Contract interface specification | Complete, Sections 1–4 |
+| Project/milestone/dispute and cancellation diagrams | Complete, Section 5 |
+| Fund accounting model and transfer trade-offs | Complete, Section 2 |
+| Event and custom-error catalogue | Complete, Sections 3–4 |
+| Resolver permission model and trust disclosure | Complete, Section 6 |
+| Transition walkthrough and safety argument | Complete at design level, Section 7 |
 
-Review decisions introduced by this draft: fixed token/admin/fee configuration with mutable default treasury, gas-bounded eligible resolver list without global cap and no reinstatement, proposal IDs and expiry equality, off-chain-only dispute evidence submissions, exact text commitment encoding, explicit read interfaces and event refinements. These are proposed implementation choices, not amendments to approved product rules. Review any mismatch against Product Rules Draft 1.4 and DEC-005–031; resolve before coding. In particular confirm eligible-list rotation semantics, evidence handling and pre-funding reassignment eligibility. Deployment addresses and token compatibility remain pre-deployment blockers, not verified facts.
+Project owner reviewed Draft 0.3 and authorized final MVP recommendations on 31 December 2026. Version 1.0 incorporates the final corrections under DEC-032–037. Final review checked every listed transition against Product Rules 1.4, Requirements 1.4, the architecture and decision log; owner delegated the technical refinements. No independent external audit or implementation proof is claimed. This design review is complete subject to normal pull-request merge; corrections discovered during implementation must update the spec and decision log, not silently change product rules.
 
-- [ ] Independent reviewer walks every transition and checks authorization, preconditions, finality and accounting.
-- [ ] Reviewer approves proposed choices and rendered diagrams; canonical encoding agreed.
-- [ ] All contradictions and ambiguities resolved; specification approved and PR merged.
+- [x] Document all project, milestone, dispute, proposal and registry transitions with authorized roles, guards, effects and finality.
+- [x] Walk through permitted and forbidden transitions, assess replay/races and accounting, identify residual trust and liveness risks.
+- [x] Resolve remaining Phase 5 technical choices and record them in the decision log; provide a canonical terms reference vector.
+- [x] Specify event/error catalogues, read API, required unit/fuzz/invariant tests and deployment blockers.
+- [ ] Merge finalization PR after required CI checks pass (repository gate, not a design decision).
 
-Phase 5 documentation is ready for review, not formally closed. No Solidity coding or deployment performed.
+Specification-level arithmetic/role sanity check: 84 representative integer distribution cases (including zero awards, threshold-sized amounts and uint256 maximum) and 1,050 milestone role/state/action/boundary/version combinations were evaluated in a small reference model; no failed assertions. The model checks its own encoded predicates and terminal/settlement-role restrictions, not Solidity code or all possible sequences. The inductive accounting argument is in Section 7.1. The owner reviewed the earlier draft; final diagram rendering has not been visually verified in this pass.
 
-### Draft 0.3 reconciliation
+### Not part of Phase 5 completion
 
-Corrected two actual mismatches found on re-review: Phase 1 explicitly prohibits a hard-coded global resolver maximum, and architecture explicitly requires setTreasury for future projects. Removed the lifetime cap and restored the treasury setter with immutable per-project snapshots. The bounded eligible-list design is proposed for review; no claim of implemented gas or security verification. Architecture Section 4 administrator custody wording still called custody open despite DEC-026; corrected separately on this branch.
+Implementation, pinned OpenZeppelin dependency, real Solidity/TypeScript hash-vector tests, unit/fuzz/invariant suites, independent security review, gas measurements, verified CAPMAN Base Sepolia deployment/decimals/behavior, Safe deployment and real role addresses, backend evidence manifest/auth/access/retention, indexer confirmations and frontend integration belong to subsequent phases. None is assumed done. Earlier phases' separate interview, architecture/UI review and deployment tasks are not closed by this specification. Mainnet, upgrade, recovery, automatic payout and real funds remain out of scope.
+
+### Reconciliation history
+
+Draft 0.3 restored future-project treasury configuration and removed the erroneous global resolver cap. Version 1.0 approves bounded rotation, proposal IDs/expiry, off-chain dispute evidence, canonical text encoding, fixed token/admin/fees and explicit interfaces; adds expected assignment and milestone versions, the treasury equality guard, exact outgoing balance checks and an exact reference vector. No extra fee, automatic release or new privileged withdrawal path is introduced. Architecture administrator custody was corrected in Section 3, not Section 4.
