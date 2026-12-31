@@ -26,6 +26,6 @@
     "format": "prettier --write apps packages",
     "format:check": "prettier --check apps packages",
     "typecheck": "pnpm -r typecheck",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck"
+    "check": "pnpm --filter @milestonex/shared build && pnpm lint && pnpm format:check && pnpm typecheck"
   }
 }
