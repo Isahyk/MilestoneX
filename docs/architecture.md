@@ -1,7 +1,7 @@
 # MilestoneX MVP1 — System Architecture
 
 **Phase 2 · Draft 0.2 · 30 December 2026**  
-**Status:** Revised architecture draft — roadmap diagrams, function-level events/tests and trust boundaries expanded; approved technology choices recorded.
+**Status:** Revised architecture draft — roadmap diagrams, function-level events/tests and trust boundaries expanded; approved technology choices recorded. Contract implementation follows [Contract Specification v1.0](contract-spec.md) and DEC-032–037 for the final ABI, stale-state checks, settlement and resolver rotation.
 
 ## 1. Architecture Goals
 
@@ -212,8 +212,8 @@ sequenceDiagram
     C->>W: Fund project
     W->>T: approve(escrow, budget)
     T-->>W: approval confirmed
-    W->>E: fundProject(projectId)
-    E->>E: check caller, acceptance, resolver and capacity
+    W->>E: fundProject(projectId, expectedAssignmentVersion)
+    E->>E: check caller, acceptance version, resolver and capacity
     E->>E: apply funding state and resolver count effects
     E->>T: transferFrom(client, escrow, budget)
     E->>E: verify exact amount received
@@ -240,9 +240,9 @@ sequenceDiagram
     API-->>WEB: Upload authorization
     WEB->>STORE: Upload evidence
     STORE-->>WEB: Evidence reference
-    WEB->>W: Request submitMilestone(projectId, milestoneId, submissionHash)
+    WEB->>W: Request submitMilestone(projectId, milestoneId, expectedVersion, submissionHash)
     W->>E: Signed transaction
-    E->>E: Check freelancer, funded project and milestone state
+    E->>E: Check freelancer, funded project and milestone state/version
     E->>E: Record submissionHash and timestamp
     E-->>WEB: MilestoneSubmitted event
     WEB-->>F: Show submitted after confirmation
@@ -262,8 +262,8 @@ sequenceDiagram
     C->>WEB: Review submitted milestone and allocation
     WEB-->>C: Show gross award, 2% fee and net payment
     C->>W: Approve milestone payment
-    W->>E: approveAndPay(projectId, milestoneId)
-    E->>E: Check client, Submitted state and escrow accounting
+    W->>E: approveAndPay(projectId, milestoneId, expectedVersion)
+    E->>E: Check client, Submitted state/version and escrow accounting
     E->>E: Calculate platform fee and net payment
     E->>E: Mark milestone Paid and update project completion
     E->>T: Transfer freelancer net amount
@@ -286,8 +286,8 @@ sequenceDiagram
     R->>WEB: Review evidence and choose gross award
     WEB-->>R: Show 1% resolver fee, 2% platform fee and allocations
     R->>W: Confirm resolution
-    W->>E: resolveDispute(projectId, milestoneId, grossAward, reasonHash)
-    E->>E: Check assigned resolver, Disputed state and closed evidence window
+    W->>E: resolveDispute(projectId, milestoneId, expectedVersion, grossAward, reasonHash)
+    E->>E: Check assigned resolver, Disputed state/version and closed evidence window
     E->>E: Validate award and calculate all allocations
     E->>E: Mark milestone Resolved and update project completion
     E->>T: Transfer resolver fee
@@ -365,22 +365,22 @@ This is a logical deployment view, not a final vendor or hosting selection. Fron
 
 ## 11. Contract Function Map
 
-The table lists the MVP1 state-changing entry points, expected event evidence and minimum function-level tests. Event names are proposed interface names and should be finalised with the Solidity implementation. Read-only getters are omitted.
+The table lists the MVP1 state-changing entry points, expected event evidence and minimum function-level tests. The final ABI and event signatures are normative in [Contract Specification v1.0](contract-spec.md). This matrix summarizes behavior; the specification controls exact arguments and payloads. Read-only getters are omitted.
 
 | Function | Caller | Main preconditions | Main effect | Event | Minimum test plan |
 |---|---|---|---|---|---|
 | `createProject` | Client | Valid terms; 1–10 positive milestones; valid future deadlines; distinct participants; eligible resolver | Creates project and provisional resolver assignment | `ProjectCreated` | Valid creation; invalid milestone count/amount/deadline; budget mismatch; participant collision; no eligible resolver; event fields match stored state |
-| `acceptProject(expectedResolver, expectedTermsHash)` | Freelancer | Project Created; caller is nominated freelancer; expected resolver and terms hash match current stored values | Records acceptance | `ProjectAccepted` | Correct freelancer and matching values succeed; wrong caller, stale resolver or mismatched terms hash fail; repeat acceptance fails |
+| `acceptProject(projectId, expectedResolver, expectedTermsHash, expectedAssignmentVersion)` | Freelancer | Project Created; caller is nominated freelancer; expected resolver, terms hash and assignment version match current stored values | Records acceptance | `ProjectAccepted` | Correct freelancer and matching values succeed; wrong caller, stale resolver or mismatched terms hash fail; repeat acceptance fails |
 | `rejectProject` | Freelancer | Project Created; caller is nominated freelancer | Permanently cancels unfunded project and all milestones | `ProjectRejected`, `ProjectCancelled` | Correct freelancer succeeds; wrong caller/state fails; all milestones become Cancelled; no token transfer or resolver counter change; cannot accept/fund afterwards |
 | `cancelUnfunded` | Client or freelancer | Project not funded and not final; caller is a project participant | Independently cancels unfunded project and its milestones | `ProjectCancelled` | Either participant succeeds; unrelated caller fails; funded/final project fails; all milestones become Cancelled; no token transfer or resolver counter change |
-| `reassignResolver` | Administrator | Project unfunded; replacement approved, active, below capacity and distinct from participants | Changes provisional resolver, returns project to Created and clears freelancer acceptance | `ResolverReassigned` | Unauthorized caller fails; invalid/inactive/full/conflicting resolver fails; funded project cannot be reassigned; prior acceptance cleared; event emitted |
-| `fundProject` | Client | Accepted; exact full budget; correct token; resolver active, distinct and below capacity | Transfers exact budget, marks project funded, locks resolver and increments resolver capacity once | `ProjectFunded` | Exact funding succeeds; partial/excess/wrong token/inactive resolver/full capacity fail; failed or fee-on-transfer token reverts all state/counter changes; duplicate funding fails; exact event values; count increments once |
+| `reassignResolver` | Administrator | Project unfunded; current resolver inactive or full; expected assignment version matches; replacement approved, active, below capacity and distinct from participants | Changes provisional resolver, returns project to Created and clears freelancer acceptance | `ResolverReassigned` | Unauthorized caller fails; invalid/inactive/full/conflicting resolver fails; funded project cannot be reassigned; prior acceptance cleared; event emitted |
+| `fundProject` | Client | Accepted; expected assignment version matches; exact full budget; correct token; resolver active, distinct and below capacity | Transfers exact budget, marks project funded, locks resolver and increments resolver capacity once | `ProjectFunded` | Exact funding succeeds; partial/excess/wrong token/inactive resolver/full capacity fail; failed or fee-on-transfer token reverts all state/counter changes; duplicate funding fails; exact event values; count increments once |
 | `submitMilestone` | Freelancer | Funded project; milestone Pending or RevisionRequested; valid submissionHash; if Pending after deadline, no dispute has been opened | Records submission hash and timestamp; description and evidence remain off-chain | `MilestoneSubmitted` | Correct freelancer succeeds; wrong caller/state fails; zero/invalid hash fails; late Pending submission succeeds before dispute and is marked late from the on-chain timestamp; dispute-first race blocks submission; submission-first race moves milestone to Submitted; duplicate submission fails |
 | `requestRevision` | Client | Milestone Submitted; fewer than two rounds used | Records revision request and increments revision count | `RevisionRequested` | Correct client succeeds; wrong caller/state fails; maximum two rounds enforced; event count and state match |
 | `approveAndPay` | Client | Funded project; milestone Submitted; sufficient escrow | Pays freelancer net award and treasury fee; marks milestone Paid | `MilestonePaid` | Correct client succeeds; wrong caller/state fails; 2% fee and rounding boundaries; exact recipients/amounts; transfer failure rolls back all transfers and state; duplicate payment fails; event matches transfers |
 | `openDispute` | Eligible client or freelancer under Product Rules | Milestone and caller meet the applicable dispute trigger | Marks milestone Disputed and starts evidence window | `DisputeOpened` | Each allowed role/state/time condition; forbidden role and early boundary fail; duplicate dispute fails; evidence deadline and event timestamp correct |
 | `resolveDispute` | Locked assigned resolver | Disputed; evidence window closed; award between zero and amount remaining after resolver fee | Pays resolver, freelancer, treasury and client; marks milestone Resolved | `DisputeResolved` | Only assigned resolver succeeds; before evidence close fails; award lower/upper boundaries; 1% resolver fee and 2% platform fee including zero award; rounding; all recipients/amounts; any transfer failure rolls back every transfer and state; duplicate resolution fails |
-| `proposeCancellation` | Client or freelancer | Funded active project; no active proposal; valid gross awards for all unsettled milestones | Opens proposal and records per-milestone allocations, expiry, current state and version snapshots | `CancellationProposed` | Either participant may propose; invalid awards/settled milestones/active proposal fail; proposal contents, seven-day expiry and each affected milestone's state/version recorded |
+| `proposeCancellation` | Client or freelancer | Funded active project; no active proposal; valid gross awards for all unsettled milestones | Opens proposal and records per-milestone allocations, expiry, current state and version snapshots after validating supplied expected versions | `CancellationProposed` | Either participant may propose; invalid awards/settled milestones/active proposal fail; proposal contents, seven-day expiry and each affected milestone's state/version recorded |
 | `acceptCancellation` | Other participant | Active, unexpired and non-stale proposal; caller is not proposer; all covered milestone state/version snapshots still match | Atomically distributes agreed allocations and marks included unsettled milestones Cancelled | `CancellationAccepted`, `MilestoneCancelled`, `ProjectCompleted` when applicable | Only counterparty succeeds; expired/stale/proposer calls fail; changed state/version on any covered milestone makes proposal stale; 2% fee and no resolver fee; exact recipients/amounts; failed transfer reverts all changes; settled milestones unchanged; resolver count decremented once if project first becomes final |
 | `rejectCancellation` | Other participant | Active proposal; caller is counterparty | Closes proposal without distributions; project remains active | `CancellationRejected` | Only counterparty succeeds; proposer/unrelated caller fails; proposal closes; no token transfer or milestone changes; new proposal may subsequently be opened |
 | `withdrawCancellation` | Proposal creator | Active proposal; caller is proposer; proposal not accepted or expired | Closes proposal without distributions | `CancellationWithdrawn` | Proposer succeeds; counterparty/unrelated caller fails; inactive/expired proposal fails or is treated as already closed; no token transfer or milestone changes |
@@ -396,12 +396,15 @@ The table lists the MVP1 state-changing entry points, expected event evidence an
 
 **Approved safeguards:** DEC-028 selects one non-upgradeable escrow contract instance to manage all MVP1 projects through isolated project IDs and accounting; no per-project child contracts or factory. DEC-029 specifies the versioned canonical terms hash. DEC-030 requires the expected resolver and expected terms hash on freelancer acceptance. DEC-031 requires per-milestone version counters and state/version snapshots for every unsettled milestone covered by a cancellation proposal; acceptance reverts if any covered milestone changed.
  
+**Phase 5 refinements (DEC-032–037):** `createProject` requires expected treasury equality; `acceptProject`, `fundProject` and `reassignResolver` require the current assignment version. Every single-milestone mutation requires `expectedVersion`; `proposeCancellation` requires every allocation's expected version and proposal acceptance requires the current ID and unchanged snapshots. The UI must re-read and explicitly reconfirm stale actions, not silently retry. All fund movements verify coverage of global liability and exact escrow-balance deltas. Resolver rotation uses the bounded eligible queue described in the contract specification. Evidence is finalized off-chain before the deadline; uploads alone emit no on-chain event. The specific read/write/event ABI, exact canonical hash schema and test vector are defined in the contract specification.
+
 ## 12. Threat Model
 
 | Threat | Main control | Verification test | Risk register |
 |---|---|---|---|
 | Unauthorised release or invalid transition | Contract caller, role and state checks | Test every role against every state-changing function | R-008 |
 | Reentrancy or malicious token | Reentrancy guard, checks-effects-interactions and SafeERC20 | Reentrant and failing-token mocks | R-005 |
+| Stale wallet transaction or reassignment ABA | Expected milestone/assignment versions, treasury equality, proposal ID and per-milestone snapshots | Delay approval across revision/resubmission; reassignment A→B→A; stale proposal creation/acceptance; default treasury race | R-023 |
 | Double payment | One-way milestone states and exact-once accounting | Repeat settlement and terminal transitions | R-008 |
 | Wrong token or amount | Fixed token address and exact received-amount check | Wrong-token and fee-on-transfer mocks | R-002 |
 | Paused or blacklisted token | Verify CAPMAN controls; atomic revert | Failed-transfer tests | R-002 |
@@ -414,7 +417,7 @@ The table lists the MVP1 state-changing entry points, expected event evidence an
 | Signature replay/session compromise | Domain-bound, expiring, single-use nonce | Reuse, expiry and wrong-domain tests | R-014 |
 | False transaction success | Wait for receipt and expected event | Reverted, dropped and replaced transaction tests | R-009 |
 | Duplicate or reorganised events | Idempotent event keys and block-hash tracking | Replay and reorganisation tests | R-015 |
-| Evidence or terms tampering | Content hashes and verified terms hash if approved | Hash mismatch and access-control tests | R-010 |
+| Evidence or terms tampering | Content hashes and verified terms hash | Hash mismatch and access-control tests | R-010 |
 | Malicious links or uploads | Safe rendering, file limits and per-project access | Unsafe URL, oversized file and cross-project access tests | R-010 |
 | Timestamp boundary errors | Explicit inclusive/exclusive rules and block timestamp tests | Test exact deadline and window boundaries | R-016 |
 | Backend/database compromise | Least privilege; no financial authority off-chain | Tamper with read model and verify chain remains authoritative | R-007, R-014 |
