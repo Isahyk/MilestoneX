@@ -10,6 +10,19 @@ permissions:
   contents: read
 
 jobs:
+  secrets:
+    name: Secret Scanning
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   application:
     name: Application Quality Checks
     runs-on: ubuntu-latest

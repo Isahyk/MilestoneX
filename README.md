@@ -90,9 +90,11 @@ Environment variable names are documented in `.env.example`. Never commit real c
 | `pnpm lint` | Check code quality |
 | `pnpm format` | Format source code |
 | `pnpm typecheck` | Check TypeScript types |
-| `pnpm check` | Run combined quality checks |
+| `pnpm check` | Build shared package and run combined quality checks |
 | `pnpm test` | Run application tests |
 | `pnpm test:watch` | Run tests in watch mode |
+
+`pnpm check` automatically builds the shared package before running linting, formatting checks and type-checking. Before running `pnpm typecheck` or starting development on a fresh clone, run `pnpm --filter @milestonex/shared build` if the shared package output has not been generated.
 
 ## Smart Contract Development
 
@@ -118,6 +120,7 @@ The Solidity compiler is pinned to version 0.8.28.
 
 - Automated application and smart contract quality checks.
 - Dependency vulnerability scanning.
+- Gitleaks secret scanning in CI.
 - Repository secret protection.
 - Protected main branch.
 - No private keys or credentials committed to the repository.
