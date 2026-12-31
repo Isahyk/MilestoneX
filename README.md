@@ -107,6 +107,8 @@ forge test
 
 The Solidity compiler is pinned to version 0.8.28.
 
+Implementation must follow [Contract Specification v1.0](docs/contract-spec.md) and the [Decision Log](docs/decision-log.md). Phase 5 documents the contract before coding; compilation of the placeholder project does not verify the escrow implementation. The Base Sepolia CAPMAN address, deployed Safe and contract security tests remain pre-deployment requirements.
+
 ## Contribution Workflow
 
 1. Create a feature or fix branch.
