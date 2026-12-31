@@ -9,11 +9,10 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Reason:** Provides an Ethereum-compatible test environment for MVP1.
 - **Status:** Approved.
 
-### DEC-002: Payment Token
-- **Decision:** Use the existing CAPMAN ERC-20 test token.
-- **Reason:** Reuse the token already created for the CapMan staking application.
-- **Status:** Approved.
-- **Pending verification:** Base Sepolia contract address, decimals, transfer behaviour and any owner, pause or blacklist powers.
+### DEC-002: Payment Token (original decision; amended by DEC-038)
+- **Original decision:** Reuse the CAPMAN ERC-20 design from the CapMan staking application.
+- **Reason:** Avoid inventing a new design for CAPMAN.
+- **Status:** CAPMAN remains approved; single-token exclusivity is superseded by DEC-038, which adds a self-deployed mock USDC. Actual Base Sepolia deployments and compatibility remain pending.
 
 ### DEC-003: Smart Contract Development Framework
 - **Decision:** Foundry.
@@ -60,7 +59,7 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Status:** Approved.
 
 ### DEC-010: Project Terms and Platform Configuration
-- **Decision:** All project terms other than the resolver assignment, the configured CAPMAN token address, treasury address, fee rates and platform fee recipient are copied into each project and immutable after project creation. The contract assigns an eligible resolver from the approved registry in rotation at creation; the resolver address is provisional until funding and locks when funding succeeds.
+- **Decision:** All project terms other than the resolver assignment are copied into each project and immutable after creation, including its selected approved token address (DEC-038), treasury address, fee rates and platform fee recipient. The contract assigns an eligible resolver from the approved registry in rotation at creation; the resolver address is provisional until funding and locks when funding succeeds.
 - **Reassignment:** An authorized platform administrator may reassign the resolver before funding. Reassignment must be recorded on-chain, returns the project to Created, clears prior freelancer acceptance and requires the freelancer to accept again before funding. No resolver reassignment is permitted after funding.
 - **Reason:** Protect the accepted settlement terms while allowing the platform to manage resolver eligibility and capacity before funds are committed.
 - **Status:** Approved.
@@ -171,7 +170,7 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Status:** Approved for MVP1 testnet.
 
 ### DEC-027: Contract Security and Administrative Safeguards
-- **Decision:** Deploy a non-upgradeable escrow contract with no proxy, pause, emergency escrow withdrawal, configured-CAPMAN rescue, arbitrary transfer, delegatecall, self-destruct or dispute-outcome override functionality.
+- **Decision:** Deploy a non-upgradeable escrow contract with no proxy, pause, emergency escrow withdrawal, token rescue, arbitrary transfer, delegatecall, self-destruct or dispute-outcome override functionality.
 - **Implementation safeguards:** Use least-privilege access control; assign privileged roles to the 2-of-3 Safe; use OpenZeppelin SafeERC20 and ReentrancyGuard where appropriate; follow checks-effects-interactions; verify exact funding receipt; validate all roles, states, addresses, amounts, deadlines and fee bounds; bound loops by the milestone limit; and make all settlement transfers atomic.
 - **Auditability:** Emit events for privileged role and resolver-registry changes, assignment/reassignment, submissions and all material state changes and settlements. Use unit, fuzz and invariant tests for authorization, state transitions, balance conservation, fee rounding, reentrancy and failure atomicity.
 - **Reason:** Keep escrow funds outside unilateral administrator control and reduce common smart-contract failure modes without introducing upgrade or emergency powers that could undermine user trust.
@@ -185,7 +184,7 @@ This document records approved product and technical decisions for MilestoneX. D
 
 ### DEC-029: Versioned Project Terms Hash
 - **Decision:** Store a bytes32 terms hash and a terms-schema version for every project. The full human-readable agreement remains off-chain; the hash commits to the exact terms presented to the parties.
-- **Canonical format:** Use a documented, versioned Solidity abi.encode schema and keccak256. Hash the project scope text fields and the ordered milestone terms. Each milestone commitment includes its stable index, amount, deadline, deliverables and acceptance-criteria content hashes. The project commitment includes the schema version, client and freelancer addresses, project deadline, project-scope content hash, ordered milestone commitments, total budget, CAPMAN token address, treasury address and both fee rates. Use UTF-8 bytes for text before hashing. Do not use ambiguous string concatenation or JSON serialization as the on-chain canonical encoding.
+- **Canonical format:** Use a documented, versioned Solidity abi.encode schema and keccak256. Hash the project scope text fields and the ordered milestone terms. Each milestone commitment includes its stable index, amount, deadline, deliverables and acceptance-criteria content hashes. The project commitment includes the schema version, client and freelancer addresses, project deadline, project-scope content hash, ordered milestone commitments, total budget, selected approved token address (DEC-038), treasury address and both fee rates. Use UTF-8 bytes for text before hashing. Do not use ambiguous string concatenation or JSON serialization as the on-chain canonical encoding.
 - **Acceptance:** acceptProject must require the freelancer to supply the expected stored terms hash and current expected resolver address; both must match the project values. Resolver reassignment before funding must clear acceptance and require the freelancer to accept the current resolver again. The terms hash and schema version are immutable after creation.
 - **Reason:** Give both parties a stable commitment to the terms they reviewed without putting private or lengthy agreement text on-chain.
 - **Status:** Approved for MVP1 testnet; canonical schema must be implemented and tested exactly as documented.
@@ -223,14 +222,21 @@ This document records approved product and technical decisions for MilestoneX. D
 - **Status:** Approved for MVP1; evidence integration and cross-language implementation tests pending.
 
 ### DEC-036: Fixed Contract Configuration and Isolated Settlement
-- **Decision:** One fixed CAPMAN token, Safe administrator and fee constants (200/100 bps); Safe may update the default treasury only for new projects. Snapshot treasury and all financial terms at creation. Reject zero and escrow-self recipients, and allow treasury to coincide with another role with explicit separate accounting. No admin withdrawal or recovery functions.
-- **Accounting:** Maintain global liability incrementally; verify actual escrow token balance covers liability before fund movement, exact incoming/outgoing escrow balance deltas, and post-transfer coverage. Use overflow-safe floor fee math, skip zero transfers, apply uniform nonReentrant protection to all external mutations. All token transfers atomic; failed recipient or incompatible token can block settlement with no admin bypass.
+- **Original decision (token count amended by DEC-038):** One fixed CAPMAN token, Safe administrator and fee constants (200/100 bps); Safe may update the default treasury only for new projects. Snapshot treasury and all financial terms at creation. Reject zero and escrow-self recipients, and allow treasury to coincide with another role with explicit separate accounting. No admin withdrawal or recovery functions.
+- **Accounting:** Maintain liability incrementally per selected token (DEC-038); verify that token's actual escrow balance covers its liability before fund movement, exact incoming/outgoing escrow balance deltas, and post-transfer coverage. Use overflow-safe floor fee math, skip zero transfers, apply uniform nonReentrant protection to all external mutations. All token transfers atomic; failed recipient or incompatible token can block settlement with no admin bypass.
 - **Status:** Approved for MVP1; token compatibility, role configuration and executable invariants pending.
 
-### DEC-037: Contract Specification and Implementation Gate
-- **Decision:** Adopt contract-spec.md Version 1.0 as normative MVP1 contract interface, transition rules, event/custom-error catalogue, read views and implementation verification requirements. Use stable IDs, explicit enum values and getter field order; index events off-chain rather than enumerating all projects.
+### DEC-037: Contract Specification and Implementation Gate (amended by DEC-038)
+- **Decision:** Adopt contract-spec.md Version 1.0 (superseded by Version 1.1 per DEC-038) as normative MVP1 contract interface, transition rules, event/custom-error catalogue, read views and implementation verification requirements. Use stable IDs, explicit enum values and getter field order; index events off-chain rather than enumerating all projects.
 - **Review:** Owner reviewed Draft 0.3 and delegated final recommendations on 31 December 2026. Design walkthrough, reference arithmetic/role checks and reconciliation completed; final spec effective on normal PR merge. No implication of completed contract tests, independent external audit, production safety or deployment.
 - **Status:** Approved for implementation after final documentation PR merges. Any future contract-rule changes require explicit specification and decision-log updates.
+
+### DEC-038: Two Fixed Test Payment Tokens (CAPMAN and Mock USDC)
+- **Decision:** Owner requested both CAPMAN (CMT, 18 decimals expected) and self-deployed MilestoneX Mock USDC (mUSDC, 6 decimals) before coding. Deploy both standard ERC-20 token contracts on Base Sepolia before deploying the single non-upgradeable escrow. The token addresses are distinct, verified and immutable at escrow deployment. This supersedes only the CAPMAN-exclusive portions of DEC-002 and DEC-036, and adopts Contract Specification v1.1 in place of v1.0 under DEC-037. No new administrator power.
+- **Mock token:** Use the clearly labelled name MilestoneX Mock USDC and symbol mUSDC, with 6 decimals, standard ERC-20 transfers and a fixed positive initial supply minted once to a nonzero distribution wallet at construction (smallest units). Not official Circle USDC, not dollar-backed, redeemable or of real monetary value. No ongoing mint, proxy, pause, blacklist, fee-on-transfer, rebase, owner or privileged balance controls. Distribute test tokens by ordinary transfers; no faucet or price oracle required.
+- **Project and settlement:** Client chooses one allowed token at creation; immutable throughout the project, included in existing schema-1 terms hash and all milestones/settlements. Funding pulls the stored token; no mixed-currency projects, token switching, swaps or exchange-rate logic. Fees remain 2%/1%, calculated in token smallest units. Resolver capacity of 10 funded active projects is shared across both tokens. Same treasury, same state machine, same cancellation/revision/dispute rules.
+- **Accounting and integration:** Track and check liability independently for each token address, including exact incoming/outgoing balance delta, no cross-token cover or aggregation. Frontend validates chain/address/decimals and displays separate token-denominated totals with exact integer parsing; indexer resolves each project token and stores raw base units with token address. Retain existing canonical terms schema; test changing token changes the hash. Constructor validates distinct nonzero token addresses with deployed code and expected decimals; verify actual deployments and standard token behaviour operationally.
+- **Status:** Approved design by owner request; documentation v1.1/v1.5 effective on merge. Implementation, exact supply and distribution wallet, both Base Sepolia token deployments, independent token and escrow tests, and UI design integration remain pending.
 
 ## Future Decisions
 
@@ -239,8 +245,8 @@ The following areas have not yet been finalised and must be documented when deci
 - Database schema and evidence upload limits and retention.
 - Indexer confirmation threshold.
 - Deployment and hosting infrastructure.
-- Final CAPMAN, treasury and resolver configuration values.
+- Final CAPMAN/mUSDC, treasury and resolver configuration values; mock initial supply/distribution wallet.
 - Safe signer identities and deployment-time role assignment; independent signers are required before mainnet.
-- CAPMAN Base Sepolia address, decimals, transfer behaviour and privileged token controls.
+- CAPMAN and mUSDC Base Sepolia addresses, decimals, transfer behaviour, fixed-supply mock deployment and absence of incompatible privileged token controls.
 
 Do not treat an item in this future-decision list as approved until it has been explicitly decided and recorded.

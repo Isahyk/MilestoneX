@@ -45,11 +45,16 @@ $ forge snapshot
 $ anvil
 ```
 
-### Deploy
+### Planned MVP deployment
 
-```shell
-$ forge script script/Counter.s.sol:CounterScript --rpc-url <your_rpc_url> --private-key <your_private_key>
-```
+Follow the [Contract Specification v1.1](../docs/contract-spec.md) and [release checklist](../docs/release-checklist.md). The escrow implementation and deployment script are not present yet. On Base Sepolia only:
+
+1. Deploy/verify CAPMAN (CMT, expected 18 decimals) and MilestoneX Mock USDC (mUSDC, 6 decimals, fixed supply), and deploy/verify the Safe administrator.
+2. Verify deployed addresses and token compatibility, then deploy one escrow instance with `(capmanToken, mockUsdcToken, treasury, admin)`; both approved token addresses are immutable.
+3. Record addresses and validate the on-chain configuration; distribute test tokens by ordinary transfers. mUSDC is not official USDC, dollar-backed, or redeemable.
+4. Run both-token and cross-token isolation tests and the remaining release checks before making the testnet app available.
+
+Do not paste or commit private keys; use an approved secure signer for deployment. Actual deploy scripts and commands will be documented in the implementation phase.
 
 ### Cast
 

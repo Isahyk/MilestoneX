@@ -7,7 +7,7 @@ A milestone-based decentralized freelance escrow platform designed to facilitate
 Under development — Testnet MVP.
 
 - **Network:** Base Sepolia
-- **Token:** CAPMAN (CMT), ERC-20
+- **Payment tokens:** CAPMAN (CMT, 18 decimals expected) and MilestoneX Mock USDC (mUSDC, 6 decimals), both self-deployed ERC-20 test tokens on Base Sepolia; one immutable token per project. mUSDC is not official USDC or redeemable for dollars.
 - **Environment:** Testnet only
 
 ## Main Features
@@ -107,7 +107,7 @@ forge test
 
 The Solidity compiler is pinned to version 0.8.28.
 
-Implementation must follow [Contract Specification v1.0](docs/contract-spec.md) and the [Decision Log](docs/decision-log.md). Phase 5 documents the contract before coding; compilation of the placeholder project does not verify the escrow implementation. The Base Sepolia CAPMAN address, deployed Safe and contract security tests remain pre-deployment requirements.
+Implementation must follow [Contract Specification v1.1](docs/contract-spec.md) and the [Decision Log](docs/decision-log.md). Phase 5 documents the contract before coding; compilation of the placeholder project does not verify the escrow implementation. Both Base Sepolia token deployments, verified addresses/decimals, deployed Safe and contract security tests remain pre-deployment requirements. Deploy and verify both ERC-20s before the single escrow, whose constructor fixes their addresses; no token swapping or cross-token balance aggregation.
 
 ## Contribution Workflow
 

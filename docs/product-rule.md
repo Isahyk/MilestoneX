@@ -1,16 +1,16 @@
 # MilestoneX MVP1 Product Rules
 
-**Step 0.2 · Draft 1.4 · 30 December 2026**  
-**Status:** Draft 1.4 — requirements, administrator custody and contract safeguards reconciled
+**Step 0.2 · Draft 1.5 · 31 December 2026**  
+**Status:** Draft 1.5 — dual-token support aligned with contract specification v1.1; prior product safeguards retained
 
 ## 1. Scope
 
-MilestoneX MVP1 is a testnet milestone-based escrow application operating exclusively on Base Sepolia. Payments use the existing CAPMAN test token. CAPMAN has no real-money value. MilestoneX is not an audited protocol, legal escrow provider or production financial service.
+MilestoneX MVP1 is a testnet milestone-based escrow application operating exclusively on Base Sepolia. Payments use one of two explicitly approved test tokens per project: CAPMAN (CMT, 18 decimals expected) or self-deployed MilestoneX Mock USDC (mUSDC, 6 decimals). Neither token has real-money value; mUSDC is not official Circle USDC or dollar-backed. MilestoneX is not an audited protocol, legal escrow provider or production financial service.
 
 | Setting | MVP1 rule |
 |---|---|
 | Network | Base Sepolia only |
-| Payment token | Existing CAPMAN test token |
+| Payment tokens | CAPMAN (CMT) and MilestoneX Mock USDC (mUSDC), one immutable token per project |
 | Participants | One client and one freelancer per project |
 | Dispute resolver | One authorised resolver per project |
 | Platform fee | 2% of freelancer gross award |
@@ -46,7 +46,7 @@ No administrator may arbitrarily withdraw or move escrow funds. MVP1 has no paus
 5. The project budget must equal the sum of all milestone amounts.
 6. The project deadline and every milestone deadline must be valid future timestamps when the project is created. Every milestone deadline must be on or before the project deadline. The project deadline is the overall agreed target; milestone deadlines control milestone-level lateness and dispute eligibility. Neither deadline automatically releases funds, cancels work or changes a milestone state.
 7. Client, freelancer and resolver addresses must be different.
-8. At creation, the project records the configured CAPMAN token address, provisional resolver assignment, treasury address, platform fee rate and resolver fee rate. The token address, treasury address and fee rates are immutable from creation; the resolver assignment is provisional and may be changed only by the platform before funding under the reassignment rule below.
+8. At creation, the client selects exactly one of the two configured ERC-20 test-token addresses. The project records that token address, provisional resolver assignment, treasury address, platform fee rate and resolver fee rate. The token address, treasury address and fee rates are immutable from creation; the resolver assignment is provisional and may be changed only by the platform before funding under the reassignment rule below.
 9. The freelancer must accept or reject the project on-chain.
 10. The client cannot fund the project until the freelancer accepts.
 
@@ -60,16 +60,16 @@ The resolver assigned at project creation is provisional until funding. If that 
 
 All other project terms, fee rates, token address and treasury address are immutable after creation. The resolver address may change only under the pre-funding reassignment rule above.
 
-To change terms before funding, the project must be cancelled and recreated. Additional work requires a new project.
+To change terms or payment token before funding, the project must be cancelled and recreated and accepted again. The token remains immutable for the entire project; every milestone, fee, refund and settlement uses that token. The client cannot use an unapproved address, mix tokens, switch payment tokens, or fund via ETH. The two token addresses are fixed in the escrow constructor; no administrator may add, remove or replace them. Additional work requires a new project.
 
 ## 4. Funding
 
 1. Only the client may fund the project.
 2. Funding is permitted only after freelancer acceptance.
-3. The client must approve the required CAPMAN token allowance.
+3. The client must approve the required allowance of the project's selected token.
 4. The client must fund the entire project budget in one transaction.
 5. Partial and excess funding are not supported.
-6. The contract must accept only the configured CAPMAN token.
+6. The contract must pull only the selected token using its stored address; approval for the other token does not authorize funding.
 7. The contract must verify that the exact required amount was received.
 8. Funding can happen only once.
 9. Work may begin only after funding is confirmed on-chain.
@@ -162,7 +162,7 @@ The recipients are:
 
 The resolver fee is deducted before the dispute allocation, even when the freelancer receives no award.
 
-Both fees are calculated using integer arithmetic in CAPMAN's smallest unit, with fractions rounded down. Total distributions must never exceed the disputed milestone's escrow balance.
+Both fees are calculated using integer arithmetic in the project's selected token's smallest unit, with fractions rounded down. Total distributions must never exceed the disputed milestone's escrow balance.
 
 The resolver fee applies only to dispute resolution. It does not apply to ordinary milestone approval or mutual cancellation.
 
@@ -247,8 +247,8 @@ Fee rules:
 2. The platform fee applies to ordinary milestone approval, dispute resolution and mutual cancellation.
 3. The resolver fee applies only to dispute resolution.
 4. The resolver fee is calculated before the disputed amount is allocated.
-5. Fee rates, the treasury address and the CAPMAN token address are recorded for each project and are immutable after project creation. The resolver address is provisional at creation and locks when funding succeeds; before funding, it may be changed only through the platform-controlled reassignment process.
-6. All calculations use CAPMAN's smallest unit.
+5. Fee rates, the treasury address and the selected token address are recorded for each project and are immutable after project creation. The resolver address is provisional at creation and locks when funding succeeds; before funding, it may be changed only through the platform-controlled reassignment process.
+6. All calculations use the selected token's smallest unit; CMT and mUSDC are not interchangeable accounting units. Display amounts, fees and balances with the correct token label and precision (18 or 6 decimals respectively). Track liability and compare escrow balances separately per token, never as one combined balance.
 7. Rounding is always down.
 8. Total distributions must not exceed the available milestone escrow balance.
 9. Fee calculations and recipient amounts must be visible to users before they sign a settlement transaction.
@@ -277,14 +277,14 @@ Evidence uploads and off-chain messages do not require an on-chain transaction.
 
 - Deploy a non-upgradeable escrow contract; no proxy, arbitrary delegatecall, self-destruct or administrative code-replacement path.
 - Give privileged resolver-registry and pre-funding reassignment authority only to a Safe 2-of-3 multisig. The intended operating model is three independent signers, each controlling one key. For MVP1 testnet only, one operator may temporarily control three separately stored keys while independent signers are unavailable; this is not independent control and must never be described as such. Three independent signers are mandatory before any mainnet release. The deployer account must not retain privileged access after deployment, and the backend must never custody administrator keys.
-- Keep the escrow contract non-upgradeable: no proxy, upgrade mechanism, pause function, emergency withdrawal, rescue of the configured CAPMAN token, arbitrary transfer, escrow redirection or dispute-outcome override functions in MVP1.
+- Keep the escrow contract non-upgradeable: no proxy, upgrade mechanism, pause function, emergency withdrawal, rescue of any token (including both configured payment tokens), arbitrary transfer, escrow redirection or dispute-outcome override functions in MVP1.
 - Use least-privilege role checks and reject zero addresses, participant conflicts, invalid states, invalid deadlines, out-of-range fees and invalid amounts.
 - Use OpenZeppelin SafeERC20 and ReentrancyGuard where appropriate; apply checks-effects-interactions to all token-moving paths.
-- Verify exact token receipt on funding and use only the configured CAPMAN token. Confirm before integration that it has no fee-on-transfer, rebasing or other incompatible behaviour.
+- Verify exact token receipt and outgoing escrow deltas using the stored project token only, with liability coverage per token. Confirm both deployed tokens have no fee-on-transfer, rebasing or other incompatible behaviour.
 - Make every settlement atomic. Update state before external token transfers; any failed transfer must revert the complete transaction and all state changes.
 - Bound loops by the 1–10 milestone project limit and prevent duplicate funding, submission, dispute, settlement and resolver-capacity updates.
 - Emit auditable events for role/registry changes, resolver assignment and reassignment, funding, submission (including submission time), review, dispute, on-chain evidence references, where submitted, resolution, cancellation and every settlement. Evidence files and uploads remain off-chain; do not imply that uploading a file emits an on-chain event.
-- Use CAPMAN's smallest unit for calculations, timestamps in seconds and explicit rounding-down rules.
+- Use the project's token smallest unit for calculations, timestamps in seconds and explicit rounding-down rules.
 - Never request or store users' private keys or seed phrases.
 
 ## 15. Known Limitations
@@ -298,20 +298,20 @@ Evidence uploads and off-chain messages do not require an on-chain transaction.
 - Suspending a resolver prevents new assignments but does not silently replace the resolver on already funded projects.
 - MVP1 has no administrative override for locked funds.
 - Testnet data and deployments may be reset.
-- CAPMAN test tokens have no real-money value.
+- Both CMT and mUSDC are test tokens with no real-money value. No dollar peg, redeemability, price feeds, exchange or currency conversion are provided. Gas still uses Base Sepolia test ETH.
 - MVP1 is not an audited production financial service.
 
 ## 16. Pre-Deployment Checks
 
-The approved [Contract Specification v1.0](contract-spec.md) and DEC-032–037 operationalize these rules, including the exact version guards, proposal identity and expiry, bounded resolver rotation, evidence cutoff, treasury snapshot checks and isolated global liability. They do not change the fee rates, roles, permitted settlement paths or testnet scope. Stale wallet actions must be refreshed and explicitly reconfirmed.
+The approved [Contract Specification v1.1](contract-spec.md) and DEC-032–038 operationalize these rules, including the exact version guards, proposal identity and expiry, bounded resolver rotation, evidence cutoff, treasury snapshot checks and isolated liability per token. They do not change the fee rates, roles, permitted settlement paths or testnet scope. Stale wallet actions must be refreshed and explicitly reconfirmed.
 
 Before contract deployment, confirm:
 
-- [ ] CAPMAN is deployed on Base Sepolia.
-- [ ] The correct CAPMAN contract address is recorded.
-- [ ] CAPMAN decimals are recorded.
-- [ ] CAPMAN does not have transfer fees, burn-on-transfer or rebasing behaviour.
-- [ ] Testers have a reliable way to obtain CAPMAN.
+- [ ] CAPMAN and MilestoneX Mock USDC are deployed by the project operator on Base Sepolia before the escrow contract; verify both distinct addresses and code.
+- [ ] Both contract addresses and decimals (CMT 18, mUSDC 6) are recorded and validated at escrow deployment.
+- [ ] Both tokens have standard ERC-20 transfers with no transfer/burn fees or rebasing; mUSDC is fixed supply, non-upgradeable, and has no privileged mint/freeze/blacklist controls.
+- [ ] Testers receive both tokens from the distribution wallet; UI identifies them as testnet-only.
+- [ ] Two-address allowlist, unsupported-token rejection, immutable project selection, separate token liabilities, wrong-asset approval, per-token rounding and cross-token isolation are tested.
 - [ ] Any token owner, pause or blacklist powers are documented.
 - [ ] Treasury address and the approved resolver registry are configured.
 - [ ] At least three approved resolvers are available for the initial operating target.
@@ -324,15 +324,15 @@ Before contract deployment, confirm:
 - [ ] Project completion and cancellation rules are covered by tests.
 - [ ] All milestone transitions and role restrictions are covered by tests.
 - [ ] Late submission before dispute, dispute-versus-submission transaction ordering, late flags and project/milestone deadline validation are covered by tests.
-- [ ] The contract is non-upgradeable and has no pause, escrow withdrawal, CAPMAN rescue or dispute override path.
+- [ ] The contract is non-upgradeable and has no pause, escrow withdrawal, token rescue or dispute override path.
 - [ ] All privileged roles are assigned to the 2-of-3 Safe; the deployer has no residual privileged role.
 - [ ] Safe signer independence, threshold operation, role restrictions and emitted admin events are verified.
-- [ ] Stale milestone/assignment versions (including A→B→A), expected treasury and proposal IDs are tested; canonical terms reference vector matches Solidity and viem; global liability and exact outgoing balance delta are verified.
+- [ ] Stale milestone/assignment versions (including A→B→A), expected treasury and proposal IDs are tested; canonical terms reference vector matches Solidity and viem; per-token liability and exact outgoing balance delta are verified.
 - [ ] Reentrancy, exact token receipt, atomic transfer failure, duplicate settlement, fee boundaries and resolver counter invariants are covered by unit, fuzz and invariant tests.
 
 ---
 
 **Document owner:** MilestoneX Project  
-**Version:** Draft 1.4  
-**Date:** 30 December 2026  
-**Reconciliation:** Reconciled with Phase 1 Users, Journeys and Requirements Draft 1.4
+**Version:** Draft 1.5  
+**Date:** 31 December 2026  
+**Reconciliation:** Reconciled with Phase 1 Users, Journeys and Requirements Draft 1.5
