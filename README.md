@@ -1,37 +1,127 @@
-
 # MilestoneX
 
-A milestone-based freelance escrow platform built to facilitate secure payments between clients and freelancers.
+A milestone-based decentralized freelance escrow platform designed to facilitate secure payments between clients and freelancers.
 
 ## Project Status
-Development — Testnet MVP
 
-## Blockchain
-Base Sepolia
+Under development — Testnet MVP.
 
-## Token
-CAPMAN (existing ERC-20 token)
-
-## Technology Stack
-- React + TypeScript
-- Solidity
-- Foundry
-- Wagmi + Viem
-- Node.js
-- PostgreSQL
+- **Network:** Base Sepolia
+- **Token:** CAPMAN (CMT), ERC-20
+- **Environment:** Testnet only
 
 ## Main Features
+
 - Project creation and acceptance
 - Milestone-based escrow funding
 - Work submission and approval
 - Dispute resolution
-- Secure payment release and refunds
+- Payment release and refunds
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Frontend | Next.js, React, TypeScript |
+| Backend | Next.js Route Handlers |
+| Blockchain | Solidity, Base Sepolia |
+| Smart contract development | Foundry |
+| Wallet integration | Wagmi, Viem |
+| Event indexer | Node.js, TypeScript |
+| Database | PostgreSQL |
+| Evidence storage | Cloudflare R2 |
+| Package management | pnpm |
+| Testing | Vitest, Foundry |
+| CI | GitHub Actions |
 
 ## Repository Structure
-- apps/ — Frontend and backend
-- contracts/ — Smart contracts
-- packages/ — Shared packages
-- docs/ — Project documentation
 
-## Important
-MilestoneX is currently a testnet-only project. No real funds are involved.
+```text
+MilestoneX/
+├── apps/
+│   ├── web/           # Web application and API
+│   └── api/           # Blockchain event indexer
+├── packages/
+│   └── shared/        # Shared types and utilities
+├── contracts/         # Solidity smart contracts
+├── docs/              # Project documentation
+└── .github/workflows/ # Automated quality checks
+```
+
+## Prerequisites
+
+- Git
+- Node.js 22.22.0
+- pnpm 10.34.11
+- Foundry 1.8.3
+
+## Local Setup
+
+Clone the repository:
+
+```bash
+git clone --recurse-submodules https://github.com/Isahyk/MilestoneX.git
+cd MilestoneX
+```
+
+Install pnpm and project dependencies:
+
+```bash
+npm install -g pnpm@10.34.11
+pnpm install --frozen-lockfile
+```
+
+Start the web application:
+
+```bash
+pnpm dev
+```
+
+Visit http://localhost:3000.
+
+Environment variable names are documented in `.env.example`. Never commit real credentials or private keys.
+
+## Development Commands
+
+| Command | Purpose |
+|---|---|
+| `pnpm dev` | Start the web application |
+| `pnpm build` | Build workspace packages |
+| `pnpm lint` | Check code quality |
+| `pnpm format` | Format source code |
+| `pnpm typecheck` | Check TypeScript types |
+| `pnpm check` | Run combined quality checks |
+| `pnpm test` | Run application tests |
+| `pnpm test:watch` | Run tests in watch mode |
+
+## Smart Contract Development
+
+```bash
+cd contracts
+forge fmt --check
+forge build
+forge test
+```
+
+The Solidity compiler is pinned to version 0.8.28.
+
+## Contribution Workflow
+
+1. Create a feature or fix branch.
+2. Implement and test changes locally.
+3. Commit and push the branch.
+4. Open a pull request targeting `main`.
+5. Ensure all required CI checks pass.
+6. Squash and merge the pull request.
+
+## Security
+
+- Automated application and smart contract quality checks.
+- Dependency vulnerability scanning.
+- Repository secret protection.
+- Protected main branch.
+- No private keys or credentials committed to the repository.
+
+## Important Notice
+
+MilestoneX is currently a testnet-only project. No real funds are involved. The application and smart contracts are under development and are not production-ready.
