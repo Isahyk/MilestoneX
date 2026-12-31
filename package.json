@@ -4,7 +4,25 @@
   "private": true,
   "packageManager": "pnpm@10.34.11",
   "engines": {
-    "node": "22.13.0",
+    "node": "22.22.0",
     "pnpm": "10.34.11"
-  }
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "^22.20.8",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.79.0"
+  },
+  "scripts": {
+  "dev": "pnpm --filter @milestonex/web dev",
+  "build": "pnpm --filter @milestonex/shared build && pnpm --filter @milestonex/api build && pnpm --filter @milestonex/web build",
+  "lint": "eslint apps packages",
+  "lint:fix": "eslint apps packages --fix",
+  "format": "prettier --write apps packages",
+  "format:check": "prettier --check apps packages",
+  "typecheck": "pnpm -r typecheck",
+  "check": "pnpm lint && pnpm format:check && pnpm typecheck"
+}
 }
