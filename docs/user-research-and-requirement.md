@@ -1,8 +1,8 @@
 MilestoneX Phase 1: Users, Journeys and Requirements
-MVP1 · Draft 1.4 · 30 December 2026
-Reference: Product Rules Draft 1.4
+MVP1 · Draft 1.5 · 31 December 2026
+Reference: Product Rules Draft 1.5
 1. Overview
-MilestoneX is a milestone-based freelance escrow platform. It allows clients to reserve CAPMAN test tokens in an escrow contract and pay freelancers as agreed milestones are completed.
+MilestoneX is a milestone-based freelance escrow platform. It allows clients to reserve either CAPMAN (CMT) or MilestoneX Mock USDC (mUSDC) test tokens in an escrow contract and pay freelancers as agreed milestones are completed. Clients choose one token for the entire project. mUSDC is self-deployed, not official Circle USDC, dollar-backed or redeemable.
 MVP1 operates exclusively on Base Sepolia. Its test tokens are not intended to represent real-money value.
 This document defines the platform's primary users, their needs, critical user journeys, functional and non-functional requirements, and feature priorities.
 2. Primary Users
@@ -31,24 +31,24 @@ Research plan:
 Journey	Main actions	Failure conditions
 J1 — Discover	Visit landing page, understand the product and testnet status	User misunderstands the product or testnet limitations
 J2 — Enter	Connect wallet, switch to Base Sepolia and sign a nonce-based message	Connection rejected, wrong network, expired or reused nonce
-J3 — Agree	Client creates project and freelancer accepts or rejects	Invalid project details, wrong wallet or rejected invitation
-J4 — Fund	Client approves CAPMAN allowance and funds escrow	Insufficient balance, allowance or failed transaction
+J3 — Agree	Client selects project token, creates project and freelancer accepts or rejects	Invalid project details, wrong wallet or rejected invitation
+J4 — Fund	Client approves allowance of the project's selected token and funds escrow	Insufficient balance, allowance or failed transaction
 J5 — Deliver	Freelancer submits work and client reviews or requests revision	Invalid evidence reference, revision limit reached or no response
 J6 — Get paid	Client approves milestone and payment is executed	Failed transfer, incorrect amount or duplicate settlement
 J7 — Dispute	Participant opens dispute, parties submit evidence and resolver decides	Invalid dispute, missed evidence window or resolver unavailable
 J8 — Cancel	Cancel before funding or propose a mutual split after funding	Proposal rejected, expired, withdrawn or invalidated
 4.2 Client journey
-The client creates the project using a platform-assigned resolver and the configured treasury, commits the funds and authorizes milestone payments. The client cannot select or override either address. The resolver assignment is provisional before funding and can be changed only by the platform under the documented reassignment rule; reassignment is recorded and requires the freelancer to accept again. The resolver assignment is locked when funding succeeds. The treasury address is copied into the project at creation and remains immutable.
+The client selects CMT or mUSDC and creates the project using a platform-assigned resolver and the configured treasury, commits the funds and authorizes milestone payments. The client cannot select or override either address. The resolver assignment is provisional before funding and can be changed only by the platform under the documented reassignment rule; reassignment is recorded and requires the freelancer to accept again. The resolver assignment is locked when funding succeeds. The treasury address is copied into the project at creation and remains immutable.
 ```mermaid
 flowchart TD
     A[Visit MilestoneX] --> B[Connect wallet]
     B --> C[Switch to Base Sepolia]
     C --> D[Sign nonce message]
-    D --> E[Create project and milestones]
+    D --> E[Choose token and define project milestones]
     E --> F[Freelancer reviews invitation]
     F --> G{Accepted?}
     G -->|No| H[Project rejected or cancelled]
-    G -->|Yes| I[Approve CAPMAN allowance]
+    G -->|Yes| I[Approve project token allowance]
     I --> J[Fund full escrow budget]
     J --> K[Review submitted milestone]
     K --> L{Satisfied?}
@@ -61,7 +61,7 @@ flowchart TD
 The freelancer reviews the project terms, accepts the invitation, completes the work and receives payment.
 ```mermaid
 flowchart TD
-    A[Receive project invitation] --> B[Review scope, milestones and fees]
+    A[Receive project invitation] --> B[Review scope, milestones, token and fees]
     B --> C{Accept invitation?}
     C -->|No| D[Reject invitation]
     C -->|Yes| E[Wait for escrow funding]
@@ -131,7 +131,7 @@ Story: As a client, I want to define the project and milestones so that both par
     • Project contains 1–10 valid milestones.
     • Total project budget equals the sum of milestone amounts.
     • Client, freelancer and assigned resolver addresses are different.
-    • CAPMAN token address, fee rates, treasury address, provisional resolver assignment and versioned canonical terms hash are recorded.
+    • Client selects one payment token from the fixed two-address allowlist (CMT or mUSDC). Selected token address, fee rates, treasury address, provisional resolver assignment and versioned canonical terms hash are recorded; no token change or mixed-token milestones.
     • Platform fee is 2%; resolver fee is 1%.
     • Treasury address, token address and fee rates are immutable after project creation. The resolver is assigned by the contract in rotation at creation and locks when funding succeeds; an authorized administrator may reassign it before funding only. Reassignment returns the project to Created, clears prior acceptance and requires the freelancer to accept again before funding.
       
@@ -141,25 +141,25 @@ Story: As a client, I want to define the project and milestones so that both par
         ◦ The project deadline and every milestone deadline must be future timestamps at creation.
         ◦ Every milestone deadline must be on or before the project deadline.
         ◦ Client, freelancer and resolver addresses must be different.
-        ◦ The configured CAPMAN token, treasury and fee rates must be recorded for the project.
+        ◦ The selected allowed token, treasury and fee rates must be recorded for the project. Use its exact smallest units and reject excess fractional digits (CMT 18 decimals expected, mUSDC 6).
         ◦ The contract assigns an eligible resolver from the approved platform registry in rotation at project creation; the client cannot choose or override the assignment.
         ◦ The assigned resolver must differ from the client and freelancer.
         ◦ An authorized platform administrator may reassign the resolver before funding only; reassignment must be recorded on-chain, returns the project to Created and clears the freelancer's prior acceptance. The project cannot be funded until the freelancer accepts again.
         ◦ Once funded, the resolver assignment is immutable.
-    • Failures: Missing information, invalid addresses, zero amounts, invalid deadlines or inconsistent budget.
+    • Failures: Missing information, invalid addresses, zero amounts, invalid deadlines, unsupported token, excessive precision or inconsistent budget.
     • Authorization: Only the creating wallet becomes the client.
 US-03 — Accept or reject invitation (P0)
 Story: As a freelancer, I want to review the project before accepting the work.
     • Who: The freelancer named in the project.
-    • Success: View the exact project terms, milestones, budget, platform-assigned resolver and fees, then accept or reject. Acceptance supplies the expected current resolver address and stored terms hash; both must match the project before acceptance is recorded and funding becomes available. Rejection immediately and permanently changes the project and every milestone to Cancelled; it is not a temporary decline, and no escrow transfer occurs.
+    • Success: View the exact project terms, milestones, token-denominated budget, payment token, platform-assigned resolver and fees, then accept or reject. Acceptance supplies the expected current resolver address and stored terms hash; both must match the project before acceptance is recorded and funding becomes available. Rejection immediately and permanently changes the project and every milestone to Cancelled; it is not a temporary decline, and no escrow transfer occurs.
     • Failures: Wrong wallet, project already answered, project cancelled or invalid project state. If the platform reassigns the resolver before funding, the previous acceptance is invalidated and the freelancer must accept the updated assignment again.
     • Authorization: Only the named freelancer can accept or reject.
 US-04 — Fund escrow (P0)
 Story: As a client, I want to fund the full agreed budget so that the freelancer can verify that the funds are reserved.
     • Who: The project client, after freelancer acceptance.
-    • Success: Approve the required CAPMAN allowance and fund exactly the full project budget. The contract records the received amount and marks the project as funded.
+    • Success: Approve the required allowance for the project's stored token and fund exactly the full project budget. The contract records the received amount and marks the project as funded.
     • Validation:
-        ◦ Only the configured CAPMAN token is accepted.
+        ◦ Only the stored project token is pulled from the client. An allowance or balance in the other approved token cannot fund this project.
         ◦ The received amount must equal the required budget.
         ◦ Partial and excess funding are not supported.
         ◦ Funding is allowed only once and after acceptance.
@@ -232,7 +232,7 @@ Story: As the resolver, I want to settle a disputed milestone within the limits 
         5. Platform fee = 2% of the freelancer's gross award.
         6. The freelancer receives their gross award minus the platform fee.
         7. Treasury receives the platform fee, and the resolver receives the resolver fee.
-    • Validation: Fees use integer arithmetic in CAPMAN's smallest unit, with rounding down. The allocation must never exceed the disputed milestone balance.
+    • Validation: Fees use integer arithmetic in the project's token smallest unit, with rounding down. The allocation must never exceed the disputed milestone balance.
     • Failures: Too early, not disputed, award exceeds the available remainder, invalid reason or wrong wallet.
     • Authorization: Only the configured resolver can resolve the dispute. The resolver cannot be the client or freelancer of that project.
     • Restrictions: Resolver authority cannot be used to withdraw funds independently or settle unrelated milestones.
@@ -274,7 +274,7 @@ Story: As a participant, I want to receive notifications when an action requires
 US-15 — Receive payment or refund (P0/P1)
 Story: As a client or freelancer, I want to receive my allocated funds after an authorized settlement so that the agreed financial outcome is completed.
     • Who: The client, freelancer, treasury or resolver, depending on the settlement.
-    • Success: The contract transfers the correct CAPMAN amounts directly to the appropriate recipients as part of the settlement transaction.
+    • Success: The contract transfers the correct amounts in the selected project's token directly to the appropriate recipients as part of the settlement transaction.
     • Validation:
         ◦ Ordinary approval pays the freelancer and treasury.
         ◦ Dispute resolution pays the freelancer, client, treasury and resolver according to the calculated outcome.
@@ -287,7 +287,7 @@ Story: As a client or freelancer, I want to receive my allocated funds after an 
 Area	The system shall	Stories
 Access	Connect wallets, check the network and verify nonce-based signatures	US-01
 Projects	Create, accept, reject, cancel, list and view projects	US-02, 03, 09
-Escrow	Accept CAPMAN, validate funding and account for the full project budget	US-04
+Escrow	Accept only the selected allowed token, validate funding and account for the full project budget with per-token liabilities	US-04
 Milestones	Submit, revise, approve and pay milestones	US-05, 06, 07
 Records	Show transaction history and confirmed project activity	US-08
 Disputes	Open disputes, collect evidence and allow authorized resolution	US-10, 11, 12
@@ -315,22 +315,22 @@ The contract must enforce these permitted transitions:
     • Paid, Resolved and Cancelled are final states.
 No unauthorized or duplicate transition may be allowed.
 6.3 Payment and fee requirements
-    • All project payments use the configured CAPMAN token.
+    • All project payments, fees and refunds use the immutable selected token (CMT or mUSDC). No swaps, native ETH settlement, mixed currencies or USD price conversion.
     • The platform fee is 2% of the freelancer's gross award.
     • The resolver fee is 1% of the full disputed milestone amount. The contract assigns each project an eligible resolver from the approved platform registry in rotation at creation; the client cannot select or override the assignment. MVP1 targets an initial pool of three approved resolvers, with no hard-coded global maximum. Each resolver may have at most 10 funded active projects. Unfunded projects do not consume capacity. Increment the resolver's count exactly once on successful project funding and decrement exactly once when the funded project first becomes Completed or Cancelled. Funding must fail if the assigned resolver is inactive, conflicts with a project participant or already has 10 funded active projects. Before funding, an authorized platform administrator may reassign a resolver; the reassignment must be recorded on-chain, returns the project to Created and clears prior acceptance. The project cannot be funded until the freelancer accepts again. The resolver locks at funding.
     • The resolver fee is deducted before the disputed amount is allocated.
     • The resolver fee does not apply to ordinary milestone approval or mutual cancellation.
     • Fee rates, treasury address and token address are recorded for each project and are immutable after project creation. The resolver address locks when funding succeeds; before funding it may change only through the controlled reassignment process.
-    • All calculations use CAPMAN's smallest unit and must handle rounding consistently.
+    • All calculations use the selected token's smallest unit and must handle rounding consistently. Persist raw integer amounts with token address; never add CMT to mUSDC totals.
     • No settlement may distribute more than the milestone's available escrow balance.
 7. Non-Functional Requirements
 Security
     • The contract must enforce role permissions and valid state transitions.
     • Privileged resolver-registry and pre-funding reassignment functions must be controlled by a Safe 2-of-3 multisig. The intended operating model is three independent signers, each controlling one key. For MVP1 testnet only, while independent signers are unavailable, one operator may temporarily control three separately stored keys; this is explicitly not independent control and must never be represented as such. Three independent signers are mandatory before any mainnet release.
-    • The escrow contract must be non-upgradeable and must not include a proxy, pause function, emergency escrow withdrawal, configured-CAPMAN rescue, arbitrary transfer or dispute-outcome override.
+    • The escrow contract must be non-upgradeable and must not include a proxy, pause function, emergency escrow withdrawal, token rescue, arbitrary transfer or dispute-outcome override.
     • Store a versioned canonical terms hash on-chain for each project; keep the full human-readable agreement off-chain. The freelancer must accept the stored hash and expected current resolver address.
     • Maintain milestone version counters and reject cancellation acceptance if any covered milestone's state or version differs from the proposal snapshot.
-    • Follow Contract Specification v1.0 and DEC-032–037: equality-check expected treasury at creation, assignment versions for acceptance/funding/reassignment and milestone versions for single-milestone actions and cancellation creation. Use unique proposal IDs; refresh and explicitly reconfirm stale transactions rather than silently retry. Show the assigned resolver, fees, overdue dates and the testnet trust limitations before funding.
+    • Follow Contract Specification v1.1 and DEC-032–038: equality-check expected treasury at creation, assignment versions for acceptance/funding/reassignment and milestone versions for single-milestone actions and cancellation creation. Use unique proposal IDs; refresh and explicitly reconfirm stale transactions rather than silently retry. Show the assigned resolver, fees, overdue dates and the testnet trust limitations before funding.
     • No private keys or seed phrases must ever be requested or stored.
     • Contract functions must protect against reentrancy and duplicate settlement.
     • Only the platform-assigned resolver recorded for the funded project may settle disputes. Resolver assignments come from an approved platform registry; clients cannot choose or override them. Each resolver may have no more than 10 funded active projects. Unfunded projects do not consume capacity. Increment the count once on successful funding and decrement it once on the first transition to Completed or Cancelled. Reassignment is permitted only by the platform before funding, must be recorded, and requires renewed freelancer acceptance. The assignment is immutable after funding.
@@ -344,7 +344,7 @@ Reliability
 Usability
     • Critical workflows must work on mobile and desktop.
     • Every transaction must show loading, pending, success or failure states.
-    • Users must see the correct network and token before financial actions.
+    • Users must see the correct Base Sepolia network and token before financial actions. Project creation wizard includes a CMT/mUSDC choice, details and invitations show the locked choice, allowance/funding/settlement/cancellation dialogs show that token and amounts, transaction history labels the token, and dashboard totals/balances are grouped or filtered separately by token. No combined total or real USD label. Show mUSDC as a mock/test asset; gas uses Base Sepolia test ETH. The existing Figma prototype should be updated when design resumes to reflect these small UX changes; no new lifecycle screen is required.
     • Important fees and payment allocations must be visible before signing.
 Accessibility
     • Forms must have labelled inputs.
@@ -365,7 +365,7 @@ Maintainability and Testing
     • Resolver registry changes, resolver assignment, pre-funding reassignment, participant-conflict checks, capacity limits and exactly-once capacity accounting must be tested.
 8. Prioritized Backlog
 Priority	Features
-P0 — Must ship	Wallet connection, network validation, nonce authentication, project creation, freelancer acceptance, milestone definition, CAPMAN approval and funding, submission, revision, approval, payment, transaction history, pre-funding cancellation and Base Sepolia deployment
+P0 — Must ship	Wallet connection, network validation, nonce authentication, project creation, freelancer acceptance, milestone definition, CMT or mUSDC selection, approval and funding, submission, revision, approval, payment, transaction history, pre-funding cancellation and Base Sepolia deployment
 P1 — Before public beta	Dispute workflow, evidence upload, resolver interface, mutual cancellation after funding, notifications, event indexing, responsive UI polish and clear error states
 P2 — Later	Reputation, advanced analytics, gas sponsorship, account abstraction, multi-chain support and public marketplace
 Important implementation note: Dispute and funded-cancellation states must be accounted for in the initial contract architecture, even if their complete user interfaces are delivered in P1.
@@ -379,11 +379,11 @@ Phase 1 is complete only when the following conditions are satisfied:
     • ☑ Features prioritized into P0, P1 and P2.
     • ☑ Main success and failure paths documented.
     • ☐ Journey diagrams reviewed and approved.
-    • ☑ Payment, fee, resolver, rejection and cancellation requirements reconciled with Product Rules Draft 1.4.
+    • ☑ Payment, fee, resolver, rejection and cancellation requirements reconciled with Product Rules Draft 1.5.
     • ☐ At least two or three potential users interviewed and research findings updated.
     • ☑ Every P0 workflow has a defined success path, failure path and authorization rule.
-    • ☑ No unresolved contradictions remain between this document and Product Rules Draft 1.4.
+    • ☑ No unresolved token-policy contradictions remain between this document and Product Rules Draft 1.5; implementation and UI verification remain pending.
 Phase 1 completion decision: Pending user interviews and journey-diagram review. Reconciliation, contradiction review and P0 workflow definition are complete.
 
 Document owner: MilestoneX Project
-Status: Draft 1.4 — Under review
+Status: Draft 1.5 — Under review

@@ -1,7 +1,7 @@
 # MilestoneX MVP1 — System Architecture
 
-**Phase 2 · Draft 0.2 · 30 December 2026**  
-**Status:** Revised architecture draft — roadmap diagrams, function-level events/tests and trust boundaries expanded; approved technology choices recorded. Contract implementation follows [Contract Specification v1.0](contract-spec.md) and DEC-032–037 for the final ABI, stale-state checks, settlement and resolver rotation.
+**Phase 2 · Draft 0.3 · 31 December 2026**  
+**Status:** Revised architecture draft — roadmap diagrams, function-level events/tests and trust boundaries expanded; approved technology choices recorded. Contract implementation follows [Contract Specification v1.1](contract-spec.md) and DEC-032–038 for the final ABI, stale-state checks, settlement, resolver rotation and dual-token accounting.
 
 ## 1. Architecture Goals
 
@@ -9,7 +9,7 @@
 - Keep private user information, evidence files and application-only data off-chain.
 - Make confirmed blockchain state authoritative for financial operations.
 - Separate user-interface concerns from contract permissions and validation.
-- Keep MVP1 limited to Base Sepolia and the existing CAPMAN test token.
+- Keep MVP1 limited to Base Sepolia and two fixed ERC-20 test token deployments, CAPMAN and MilestoneX Mock USDC (mUSDC).
 
 ## 2. High-Level Components
 
@@ -18,7 +18,7 @@
 | Next.js + TypeScript frontend | User interface for clients, freelancers, resolvers and administrators | No authority over escrow or contract permissions |
 | Wallet | Holds user keys, connects to the app and signs transactions | User-controlled transaction approval |
 | Smart contracts | Project lifecycle, milestone states, escrow accounting, fees, resolver registry and settlement | Authoritative for on-chain rules and funds |
-| CAPMAN ERC-20 | Payment token used by the escrow contract | Token contract controls token transfer behaviour |
+| CAPMAN and Mock USDC ERC-20s | Two immutable approved payment tokens (CMT 18 decimals expected, mUSDC 6); one per project | Each token contract controls its own transfer behaviour; mock is not official USDC or redeemable |
 | Backend services (Next.js Route Handlers) | Wallet-signature authentication, off-chain application operations and notification delivery | Must not override confirmed contract state |
 | Database | User profiles, application records, notification state and indexed references | Read model; not authoritative for funds |
 | Evidence storage (Cloudflare R2) | Stores off-chain evidence files in a private bucket; access is issued through short-lived authorised upload/download URLs | Off-chain content source; contract stores only required references or hashes |
@@ -32,7 +32,7 @@
 3. **Backend and database:** Treat as potentially stale or unavailable. They must not authorise escrow transfers or decide contract outcomes.
 4. **Evidence storage:** Apply access controls to private evidence. Do not put personal or confidential information directly on-chain.
 5. **Smart contracts:** Enforce roles, project and milestone states, funding conditions, resolver eligibility and capacity, fee calculations, and settlement rules.
-6. **External token and RPC services:** Verify the configured CAPMAN address and handle failed, delayed or inconsistent RPC responses safely.
+6. **External token and RPC services:** Verify both configured token addresses, their expected decimals and deployed code and handle failed, delayed or inconsistent RPC responses safely.
 7. **Administrator authority:** Restrict administrators to resolver-registry management, permitted pre-funding reassignment and treasury configuration for new projects. Admin functions must not withdraw, redirect, pause or override escrow settlement. Enforce role checks on-chain and emit auditable events. Administrator custody is governed by DEC-026 (Safe 2-of-3, with the documented temporary testnet solo-custody exception); signer replacement requires the existing Safe threshold. A compromised funded resolver key has no emergency reassignment path in MVP1. Suspending a resolver prevents new assignments only; it does not revoke that resolver's authority over already-funded projects.
 8. **Wallet identity and signed nonces:** Treat a connected wallet address as unverified until the backend validates a domain-bound, expiring, single-use signed nonce. Bind the challenge to the intended domain, wallet address, chain/application context and expiry; consume the nonce atomically after successful verification. A backend session must never substitute for contract-level wallet authorization.
 9. **Event indexing and chain reorganisations:** Treat indexed data as a replayable read model. Process canonical confirmed logs idempotently using a unique key such as chain ID, transaction hash and log index; track block hashes and confirmation status. If a reorganisation removes a processed block, roll back or mark its derived records non-canonical and replay the replacement canonical chain. Never trigger irreversible off-chain actions from unconfirmed logs.
@@ -55,10 +55,10 @@ PostgreSQL stores application profiles, off-chain records and the indexer's sear
 ### 5.1 Project creation and funding
 
 1. The client connects a wallet and selects Base Sepolia.
-2. The frontend validates the project form and asks the wallet to sign the project-creation transaction.
-3. The contract validates the terms, assigns an eligible resolver and records the project. A versioned canonical terms hash is required under DEC-029.
+2. The frontend reads the fixed allowed token addresses/metadata, requires client selection of exactly one, parses amounts in that token's smallest unit, validates the project form and asks the wallet to sign the project-creation transaction.
+3. The contract validates the terms and selected token against the immutable allowlist, assigns an eligible resolver and records the project token immutably. A versioned canonical terms hash is required under DEC-029.
 4. The freelancer reviews and accepts or rejects the project on-chain.
-5. The client approves the required CAPMAN allowance and funds the exact project budget.
+5. The client approves the required allowance on the project's stored token address and funds the exact project budget.
 6. The contract applies funding and resolver-capacity state effects, performs `transferFrom`, verifies the exact amount received and emits the funding event. Any failure reverts the entire transaction, including the earlier state and counter updates.
 7. Confirmed contract events are indexed for application views and notifications.
 
@@ -66,7 +66,7 @@ PostgreSQL stores application profiles, off-chain records and the indexer's sear
 
 1. An authorised participant initiates the relevant action through the frontend.
 2. The wallet signs the transaction.
-3. The contract checks caller permissions, project and milestone state, available escrow and fee rules.
+3. The contract checks caller permissions, project and milestone state, available escrow for the stored token, per-token liability and fee rules.
 4. The contract applies the relevant state and accounting effects before external token calls, then performs all required token transfers atomically.
 5. The frontend shows success only after confirmation; failed transactions are shown as failed.
 6. The indexer updates the read model from confirmed events.
@@ -86,7 +86,7 @@ PostgreSQL stores application profiles, off-chain records and the indexer's sear
 | Frontend framework and language | Next.js + TypeScript | Approved |
 | Smart contract framework | Foundry | Approved |
 | Blockchain network | Base Sepolia | Approved |
-| Payment token | Existing CAPMAN ERC-20 test token | Approved; deployment details require verification |
+| Payment tokens | CAPMAN (CMT) and locally self-deployed MilestoneX Mock USDC (mUSDC); fixed pair, one per project | Approved; both Base Sepolia deployments require verification |
 | Wallet integration library | wagmi + viem | Approved |
 | Backend implementation | Next.js Route Handlers (API routes) | Approved for MVP1 |
 | Database | PostgreSQL | Approved for MVP1; schema and hosting pending |
@@ -131,8 +131,10 @@ graph LR
     IDX --> DB
     RPC --> ESC["Escrow contract"]
     ESC --> RPC
-    ESC --> TOKEN["CAPMAN token"]
-    TOKEN --> ESC
+    ESC -->|CMT projects| CMT["CAPMAN ERC-20"]
+    CMT --> ESC
+    ESC -->|mUSDC projects| MUSDC["Mock USDC ERC-20"]
+    MUSDC --> ESC
 ```
 
 ### 9.2 Container view
@@ -151,18 +153,21 @@ flowchart TB
     end
     subgraph Base Sepolia
         ESC[Milestone escrow contract]
-        TOKEN[CAPMAN ERC-20]
+        CMT[CAPMAN ERC-20]
+        MUSDC[Mock USDC ERC-20]
     end
     WEB -->|connect and request signatures| WALLET
     WALLET -->|signed transaction response| WEB
     WEB -->|HTTPS| API
     WEB -->|wagmi + viem| ESC
-    WEB -->|approve| TOKEN
+    WEB -->|approve for CMT project| CMT
+    WEB -->|approve for mUSDC project| MUSDC
     API --> DB
     API --> STORE
     IDX -->|confirmed logs| ESC
     IDX --> DB
-    ESC -->|token transfers| TOKEN
+    ESC -->|CMT transfers| CMT
+    ESC -->|mUSDC transfers| MUSDC
 ```
 
 ### 9.3 Project lifecycle
@@ -207,7 +212,7 @@ Submission and later transitions require a funded project. Before funding, proje
 sequenceDiagram
     actor C as Client
     participant W as Web app
-    participant T as CAPMAN
+    participant T as Project token (CMT or mUSDC)
     participant E as Escrow
     C->>W: Fund project
     W->>T: approve(escrow, budget)
@@ -258,7 +263,7 @@ sequenceDiagram
     participant WEB as Web app
     participant W as Wallet
     participant E as Escrow contract
-    participant T as CAPMAN
+    participant T as Project token (CMT or mUSDC)
     C->>WEB: Review submitted milestone and allocation
     WEB-->>C: Show gross award, 2% fee and net payment
     C->>W: Approve milestone payment
@@ -282,7 +287,7 @@ sequenceDiagram
     participant WEB as Resolver interface
     participant W as Wallet
     participant E as Escrow contract
-    participant T as CAPMAN
+    participant T as Project token (CMT or mUSDC)
     R->>WEB: Review evidence and choose gross award
     WEB-->>R: Show 1% resolver fee, 2% platform fee and allocations
     R->>W: Confirm resolution
@@ -327,7 +332,8 @@ flowchart TB
     CI -->|approved deployment workflow| DEPLOY[Deployment operator / wallet]
     DEPLOY -->|deploy and configure| RPC[Base Sepolia RPC]
     RPC --> ESC[MilestoneX escrow contract]
-    ESC <--> TOKEN[CAPMAN ERC-20]
+    ESC <--> CMT[CAPMAN ERC-20]
+    ESC <--> MUSDC[Mock USDC ERC-20]
     USERS[Client, freelancer, resolver and admin browsers] --> HOST[Hosted Next.js frontend]
     HOST -->|wallet-signed transactions and reads| RPC
     HOST -->|HTTPS| API[Backend API]
@@ -337,7 +343,7 @@ flowchart TB
     IDX --> DB
 ```
 
-This is a logical deployment view, not a final vendor or hosting selection. Frontend/API hosting, database hosting, indexer runtime hosting, CI provider, deployment-key custody and monitoring remain pending decisions. The administrator/deployer must not gain a path to withdraw or redirect escrow funds.
+Deployment order: deploy/verify CAPMAN and mUSDC on Base Sepolia and deploy/verify the Safe, then deploy the escrow once with both immutable token addresses, treasury and Safe. Distribute test balances through ordinary ERC-20 transfers. This is a logical deployment view, not a final vendor or hosting selection. Frontend/API hosting, database hosting, indexer runtime hosting, CI provider, deployment-key custody and monitoring remain pending decisions. The administrator/deployer must not gain a path to withdraw or redirect escrow funds.
 
 ### 9.11 Event Indexing Operation
 - Run the indexer as a separate Node.js worker process, not inside a user-facing Next.js request.
@@ -354,27 +360,27 @@ This is a logical deployment view, not a final vendor or hosting selection. Fron
 |---|---|---|---|
 | Participants, resolver, treasury, token and fee rates | Smart contract | Database/indexer | Resolver is provisional until funding |
 | Project and milestone states | Smart contract | Database/indexer | Confirmed chain state is authoritative |
-| Amounts, deadlines and revision count | Smart contract | Database/indexer | Use token smallest units and Unix timestamps |
+| Amounts, deadlines and revision count | Smart contract | Database/indexer | Use stored token address, raw integer smallest units (precision by token) and Unix timestamps |
 | Submission, dispute and cancellation timestamps | Smart contract | Database/indexer | Used for time-window eligibility |
 | Project title, description, deliverables and acceptance criteria | Off-chain agreement plus on-chain terms hash | PostgreSQL and private R2 as applicable | Versioned canonical terms hash commits to the exact ordered terms; full content remains off-chain |
 | Evidence files | Private Cloudflare R2 bucket | PostgreSQL object key and metadata | Authorise each upload/download; store only necessary reference/hash on-chain |
 | Profiles, skills, email and notification settings | Database | None | Never store on-chain |
 | Sessions and authentication nonces | Backend/database | None | Expiring, single-use and signature-verified |
 
-**Approved terms hash (DEC-029):** store the human-readable project agreement off-chain and a versioned `keccak256(abi.encode(...))` commitment on-chain. The schema includes the schema version; client and freelancer; project deadline; hash of project scope text; ordered milestone commitments (stable index, amount, deadline, deliverables hash and acceptance-criteria hash); total budget; CAPMAN token; treasury; and both fee rates. Hash UTF-8 text bytes before inclusion. Do not use ambiguous concatenation or JSON serialization. The contract stores the hash and schema version at creation; both are immutable. The freelancer accepts only by supplying the expected terms hash and expected current resolver, each checked against stored project values. Resolver reassignment clears acceptance and requires renewed acceptance.
+**Approved terms hash (DEC-029):** store the human-readable project agreement off-chain and a versioned `keccak256(abi.encode(...))` commitment on-chain. The schema includes the schema version; client and freelancer; project deadline; hash of project scope text; ordered milestone commitments (stable index, amount, deadline, deliverables hash and acceptance-criteria hash); total budget; selected approved token address; treasury; and both fee rates. Hash UTF-8 text bytes before inclusion. Do not use ambiguous concatenation or JSON serialization. The contract stores the hash and schema version at creation; both are immutable. The freelancer accepts only by supplying the expected terms hash and expected current resolver, each checked against stored project values. Resolver reassignment clears acceptance and requires renewed acceptance.
 
 ## 11. Contract Function Map
 
-The table lists the MVP1 state-changing entry points, expected event evidence and minimum function-level tests. The final ABI and event signatures are normative in [Contract Specification v1.0](contract-spec.md). This matrix summarizes behavior; the specification controls exact arguments and payloads. Read-only getters are omitted.
+The table lists the MVP1 state-changing entry points, expected event evidence and minimum function-level tests. The final ABI and event signatures are normative in [Contract Specification v1.1](contract-spec.md). This matrix summarizes behavior; the specification controls exact arguments and payloads. Read-only getters are omitted.
 
 | Function | Caller | Main preconditions | Main effect | Event | Minimum test plan |
 |---|---|---|---|---|---|
-| `createProject` | Client | Valid terms; 1–10 positive milestones; valid future deadlines; distinct participants; eligible resolver | Creates project and provisional resolver assignment | `ProjectCreated` | Valid creation; invalid milestone count/amount/deadline; budget mismatch; participant collision; no eligible resolver; event fields match stored state |
+| `createProject` | Client | Valid terms; 1–10 positive milestones; valid future deadlines; distinct participants; approved selected token; expected treasury; eligible resolver | Creates project with immutable selected token and provisional resolver assignment | `ProjectCreated` | Both allowed tokens; unsupported token fails; invalid milestone count/amount/deadline; budget mismatch; participant collision; no eligible resolver; token and other event fields match stored state |
 | `acceptProject(projectId, expectedResolver, expectedTermsHash, expectedAssignmentVersion)` | Freelancer | Project Created; caller is nominated freelancer; expected resolver, terms hash and assignment version match current stored values | Records acceptance | `ProjectAccepted` | Correct freelancer and matching values succeed; wrong caller, stale resolver or mismatched terms hash fail; repeat acceptance fails |
 | `rejectProject` | Freelancer | Project Created; caller is nominated freelancer | Permanently cancels unfunded project and all milestones | `ProjectRejected`, `ProjectCancelled` | Correct freelancer succeeds; wrong caller/state fails; all milestones become Cancelled; no token transfer or resolver counter change; cannot accept/fund afterwards |
 | `cancelUnfunded` | Client or freelancer | Project not funded and not final; caller is a project participant | Independently cancels unfunded project and its milestones | `ProjectCancelled` | Either participant succeeds; unrelated caller fails; funded/final project fails; all milestones become Cancelled; no token transfer or resolver counter change |
 | `reassignResolver` | Administrator | Project unfunded; current resolver inactive or full; expected assignment version matches; replacement approved, active, below capacity and distinct from participants | Changes provisional resolver, returns project to Created and clears freelancer acceptance | `ResolverReassigned` | Unauthorized caller fails; invalid/inactive/full/conflicting resolver fails; funded project cannot be reassigned; prior acceptance cleared; event emitted |
-| `fundProject` | Client | Accepted; expected assignment version matches; exact full budget; correct token; resolver active, distinct and below capacity | Transfers exact budget, marks project funded, locks resolver and increments resolver capacity once | `ProjectFunded` | Exact funding succeeds; partial/excess/wrong token/inactive resolver/full capacity fail; failed or fee-on-transfer token reverts all state/counter changes; duplicate funding fails; exact event values; count increments once |
+| `fundProject` | Client | Accepted; expected assignment version matches; exact full budget; correct token; resolver active, distinct and below capacity | Transfers exact budget, marks project funded, locks resolver and increments resolver capacity once | `ProjectFunded` | Exact funding succeeds in either stored token; partial/excess receipt, wrong-token allowance, inactive resolver or full capacity fail; failed or fee-on-transfer token reverts all state/counter changes; duplicate funding fails; exact event values; count increments once |
 | `submitMilestone` | Freelancer | Funded project; milestone Pending or RevisionRequested; valid submissionHash; if Pending after deadline, no dispute has been opened | Records submission hash and timestamp; description and evidence remain off-chain | `MilestoneSubmitted` | Correct freelancer succeeds; wrong caller/state fails; zero/invalid hash fails; late Pending submission succeeds before dispute and is marked late from the on-chain timestamp; dispute-first race blocks submission; submission-first race moves milestone to Submitted; duplicate submission fails |
 | `requestRevision` | Client | Milestone Submitted; fewer than two rounds used | Records revision request and increments revision count | `RevisionRequested` | Correct client succeeds; wrong caller/state fails; maximum two rounds enforced; event count and state match |
 | `approveAndPay` | Client | Funded project; milestone Submitted; sufficient escrow | Pays freelancer net award and treasury fee; marks milestone Paid | `MilestonePaid` | Correct client succeeds; wrong caller/state fails; 2% fee and rounding boundaries; exact recipients/amounts; transfer failure rolls back all transfers and state; duplicate payment fails; event matches transfers |
@@ -388,15 +394,15 @@ The table lists the MVP1 state-changing entry points, expected event evidence an
 | `suspendResolver` | Administrator | Resolver exists and is currently active | Prevents resolver receiving new assignments; existing funded assignments remain valid | `ResolverSuspended` | Unauthorized/unknown/already suspended resolver fails; existing funded resolver can still resolve an eligible dispute; suspended resolver receives no new assignments; no escrow movement or reassignment; event emitted |
 | `setTreasury` | Administrator | Non-zero address | Sets treasury for projects created subsequently | `TreasuryUpdated` | Unauthorized/zero address fails; existing projects retain recorded treasury; new projects use new treasury; event emitted |
 
-**Fund-moving functions and required atomicity:** `fundProject`, `approveAndPay`, `resolveDispute` and `acceptCancellation` move CAPMAN. Their tests must assert both token balances and contract state before and after success and failure. A failure in any token transfer must revert the entire operation, including every earlier transfer, milestone/project state change and resolver-capacity update. Assert emitted event values against actual transfer amounts.
+**Fund-moving functions and required atomicity:** `fundProject`, `approveAndPay`, `resolveDispute` and `acceptCancellation` move only the selected project's token (CMT or mUSDC). Their tests must assert both token balances and contract state before and after success and failure. A failure in any token transfer must revert the entire operation, including every earlier transfer, milestone/project state change and resolver-capacity update. Assert emitted event values against actual transfer amounts.
 
 **Resolver capacity accounting:** increment exactly once on successful funding; decrement exactly once when a funded project first becomes Completed or Cancelled. A project must not decrement once per milestone or on repeated final-state calls. Cover ordinary completion, dispute resolution that completes the project, mutual cancellation, and any final transition that can cancel a funded project.
 
-**Accounting invariant:** for each funded project, `budget = total distributed + sum of unsettled milestone amounts`. The contract balance must cover the sum of unsettled milestone amounts across all funded projects. Unsolicited token transfers may create surplus but must not be attributed to a project.
+**Accounting invariant:** for each funded project, `budget = total distributed + sum of unsettled milestone amounts`. For each supported token separately, balanceOf(escrow) must cover the sum of unsettled milestone amounts across funded projects in that same token; incrementally maintain L[token]. Unsolicited transfers may create surplus for one token but must not be attributed to a project or used as cross-token cover.
 
 **Approved safeguards:** DEC-028 selects one non-upgradeable escrow contract instance to manage all MVP1 projects through isolated project IDs and accounting; no per-project child contracts or factory. DEC-029 specifies the versioned canonical terms hash. DEC-030 requires the expected resolver and expected terms hash on freelancer acceptance. DEC-031 requires per-milestone version counters and state/version snapshots for every unsettled milestone covered by a cancellation proposal; acceptance reverts if any covered milestone changed.
  
-**Phase 5 refinements (DEC-032–037):** `createProject` requires expected treasury equality; `acceptProject`, `fundProject` and `reassignResolver` require the current assignment version. Every single-milestone mutation requires `expectedVersion`; `proposeCancellation` requires every allocation's expected version and proposal acceptance requires the current ID and unchanged snapshots. The UI must re-read and explicitly reconfirm stale actions, not silently retry. All fund movements verify coverage of global liability and exact escrow-balance deltas. Resolver rotation uses the bounded eligible queue described in the contract specification. Evidence is finalized off-chain before the deadline; uploads alone emit no on-chain event. The specific read/write/event ABI, exact canonical hash schema and test vector are defined in the contract specification.
+**Phase 5 refinements (DEC-032–038):** `createProject` requires expected treasury equality; `acceptProject`, `fundProject` and `reassignResolver` require the current assignment version. Every single-milestone mutation requires `expectedVersion`; `proposeCancellation` requires every allocation's expected version and proposal acceptance requires the current ID and unchanged snapshots. The UI must re-read and explicitly reconfirm stale actions, not silently retry. All fund movements verify coverage of per-token liability and exact escrow-balance deltas for the stored project token. Constructor fixes the two allowed addresses; createProject includes selected token and expected treasury; getTotalLiability(token) is token-specific. UI uses exact integer parsing with per-token decimals and separate totals, including in the dashboard, creation wizard, funding/approval dialogs and payment history. Indexer derives token address from project creation/read state, stores raw integer base units with chain and token address, groups/filters by token, and never sums or converts raw values across different tokens. Mock USDC is labelled as a self-deployed test asset, not USD or actual Circle USDC. Resolver rotation uses the bounded eligible queue described in the contract specification. Evidence is finalized off-chain before the deadline; uploads alone emit no on-chain event. The specific read/write/event ABI, exact canonical hash schema and test vector are defined in the contract specification.
 
 ## 12. Threat Model
 
@@ -406,8 +412,9 @@ The table lists the MVP1 state-changing entry points, expected event evidence an
 | Reentrancy or malicious token | Reentrancy guard, checks-effects-interactions and SafeERC20 | Reentrant and failing-token mocks | R-005 |
 | Stale wallet transaction or reassignment ABA | Expected milestone/assignment versions, treasury equality, proposal ID and per-milestone snapshots | Delay approval across revision/resubmission; reassignment A→B→A; stale proposal creation/acceptance; default treasury race | R-023 |
 | Double payment | One-way milestone states and exact-once accounting | Repeat settlement and terminal transitions | R-008 |
-| Wrong token or amount | Fixed token address and exact received-amount check | Wrong-token and fee-on-transfer mocks | R-002 |
-| Paused or blacklisted token | Verify CAPMAN controls; atomic revert | Failed-transfer tests | R-002 |
+| Wrong token or amount | Fixed two-address allowlist, immutable project token, exact received-amount check | Unsupported token, wrong-token allowance, both precisions and fee-on-transfer mocks | R-002 |
+| Cross-token liability, display or precision error | Independent per-token accounting, immutable selection, exact integer parsing/formatting | Fund/settle interleaved CMT/mUSDC projects; deficit in one does not block healthy token; reject excess decimal precision; show separate totals | R-026 |
+| Paused or blacklisted token | Verify both tokens' controls; atomic revert | Failed-transfer tests | R-002 |
 | Resolver abuse or collusion | Approved registry, assigned resolver, bounded award and recorded reason | Wrong-resolver and award-boundary tests | R-011 |
 | Resolver capacity exceeded or inaccurate counter | Enforce the 10 funded-active-project cap on-chain; increment once at funding and decrement once at first terminal project state | Capacity boundary, failed funding and duplicate terminal-transition tests | R-018 |
 | Compromised administrator | On-chain role checks; least privilege; no escrow access, pause, override or arbitrary transfer function; auditable events | Non-admin calls fail; admin cannot withdraw, redirect, pause or override escrow; only permitted registry/configuration actions succeed | R-019 |
@@ -435,13 +442,13 @@ Section 6 is the single source of truth for technology-choice status. The follow
 4. Indexer runtime hosting and operational monitoring; set and verify the Base Sepolia confirmation threshold before deployment.
 5. Frontend/API hosting, database hosting, secrets management, monitoring and deployment workflow.
 6. Contract-to-frontend ABI and generated-type workflow.
-7. CAPMAN Base Sepolia address, decimals, transfer behaviour and privileged token controls.
+7. CAPMAN and mock USDC Base Sepolia deployments, expected decimals, transfer behaviour and privileged token controls; mock fixed-supply amount and initial distribution wallet.
 
 The following decisions are approved and must be implemented consistently:
 - Late submission is allowed while a funded milestone remains Pending and no dispute has been opened; on-chain transaction order resolves a submission/dispute race. Submissions after the milestone deadline are marked late.
 - Every milestone deadline must be on or before the project deadline. The project deadline is a schedule boundary only; late handling is milestone-specific.
 - Privileged administration uses a Safe 2-of-3 multisig. Three independent signers are the required operating model. Until two additional trusted signers are available, one operator may temporarily control three separately stored keys for testnet only; this provides no independent control and is not acceptable for real-value funds. Three independent signers are mandatory before mainnet. The deployer must have no residual privileged role, and the backend must not custody administrator keys.
-- The single escrow contract is non-upgradeable and has no proxy, upgrade path, pause, emergency withdrawal, configured-CAPMAN rescue, arbitrary transfer or dispute override. Use least-privilege access control, SafeERC20, ReentrancyGuard where appropriate, checks-effects-interactions, exact funding receipt checks, atomic settlement, bounded loops, comprehensive events and unit/fuzz/invariant testing.
+- The single escrow contract is non-upgradeable and has no proxy, upgrade path, pause, emergency withdrawal, token rescue, arbitrary transfer or dispute override. Use least-privilege access control, SafeERC20, ReentrancyGuard where appropriate, checks-effects-interactions, exact funding receipt checks, atomic settlement, bounded loops, comprehensive events and unit/fuzz/invariant testing.
 
 Do not treat proposed technologies or safeguards as approved until the relevant decision is explicitly recorded in the decision log. The deployment diagram in Section 9.10 is logical and does not select hosting or infrastructure vendors.
 
@@ -456,6 +463,6 @@ Do not treat proposed technologies or safeguards as approved until the relevant 
 ---
 
 **Document owner:** MilestoneX Project  
-**Version:** Draft 0.2  
-**Date:** 30 December 2026  
-**Reconciliation:** Architecture draft expanded against Product Rules Draft 1.4 and Phase 1 Requirements Draft 1.4. Remaining open infrastructure and CAPMAN verification items are listed in Section 13.
+**Version:** Draft 0.3  
+**Date:** 31 December 2026  
+**Reconciliation:** Architecture draft expanded against Product Rules Draft 1.5 and Phase 1 Requirements Draft 1.5. Remaining open infrastructure and payment-token verification items are listed in Section 13.

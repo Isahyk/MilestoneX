@@ -19,17 +19,20 @@ This checklist must be reviewed before every MVP1 release.
 - [ ] Dispute and cancellation workflows are tested.
 
 ## 2. Token Integration
-- [ ] CAPMAN contract address is verified.
-- [ ] Token decimals are confirmed.
-- [ ] Token transfer behaviour is verified.
-- [ ] Allowance and approval flows work correctly.
+- [ ] CAPMAN and self-deployed MilestoneX Mock USDC are deployed on Base Sepolia before escrow; both distinct addresses, code and decimals (18 / 6) are verified.
+- [ ] Mock USDC is fixed supply, minted once to a distribution wallet, with no post-deployment mint, proxy, freeze, blacklist or fee/rebase controls; explicitly labelled test-only and not official USDC.
+- [ ] Token transfer behaviour is verified for both contracts; testers can obtain both by distribution transfers.
+- [ ] Escrow constructor fixes the approved pair; unsupported tokens are rejected, each project has one immutable selected token committed in terms hash.
+- [ ] Allowance and exact full-budget funding use the project's stored token; wrong-token approval cannot fund.
+- [ ] Unit/fuzz/invariant tests cover both token precisions, fee rounding, all settlement paths, independent liabilities, cross-token isolation, exact in/out deltas and failed transfers.
+- [ ] Resolver capacity is enforced across projects in both tokens combined.
 
 ## 3. Frontend
 - [ ] Wallet connection works.
 - [ ] Base Sepolia network detection works.
 - [ ] All project and milestone workflows function correctly.
 - [ ] Transaction success and failure messages work.
-- [ ] Users can view their project and payment statuses.
+- [ ] Users can view their project and payment statuses; select CMT or mUSDC at creation, see the locked token before acceptance/funding/settlement, correctly parse 18/6 decimals and see separate balances/totals and labelled history. No real USD/official USDC claim or cross-token aggregation.
 
 ## 4. Backend and Storage
 - [ ] Wallet signature authentication works.
@@ -48,7 +51,7 @@ This checklist must be reviewed before every MVP1 release.
 - [ ] Correct network selected.
 - [ ] Environment variables configured.
 - [ ] Deployment completed successfully.
-- [ ] Contract addresses documented.
+- [ ] Both test token addresses, Safe, treasury and single escrow deployment address documented; environment addresses match the immutable on-chain configuration.
 - [ ] Frontend connected to the correct contracts.
 
 ## 7. Final Approval
